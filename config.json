@@ -1,0 +1,19 @@
+{
+  "segundosVerPersonaje": 3,
+  "segundosVotacion": 14,
+  "segundosCrisis": 22,
+  "turnosEntreCrisis": 5,
+  "avancePorTurno": 4,
+  "desgastePorTurno": 2.6,
+  "likesParaTurbo": 300,
+  "puestosPorSeguir": 3,
+  "maximoEnCola": 500,
+  "turnosDeCapitan": 10,
+  "regalos": [
+    { "monedasMinimas": 200, "accion": "capitan", "texto": "¡Toma el mando de la nave!" },
+    { "monedasMinimas": 100, "accion": "primero", "texto": "Pasa el primero" },
+    { "monedasMinimas": 30, "accion": "simpatia", "texto": "El capitán está de buen humor" },
+    { "monedasMinimas": 1, "accion": "saltar", "texto": "Adelanta puestos" }
+  ],
+  "palabrasProhibidas": ["puta", "puto", "prostitut", "nazi", "hitler", "violar", "violad", "suicid", "matarme", "porno", "sexo", "sexual", "droga", "cocaina", "maricon", "negrata", "pene", "vagina", "verga", "mierda", "pendej", "culero", "zorra", "http", "www"]
+}

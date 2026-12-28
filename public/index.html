@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Última Nave</title>
+<style>
+@font-face{font-family:T;src:url(/titulo.woff2)}@font-face{font-family:B;src:url(/texto.woff2)}
+*{box-sizing:border-box;margin:0}body{background:#05060f;height:100vh;overflow:hidden;font-family:B,sans-serif;color:#fff}
+#e{position:absolute;left:50%;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}#e>div{position:absolute}
+.t{font-family:T,sans-serif;font-weight:400}
+#sombra{inset:0;pointer-events:none;background:linear-gradient(#090a26cc,#090a2600 21%,#090a2600 66%,#090a26e0 78%)}
+#hud{left:50px;right:50px;top:190px}
+#ruta{height:44px;border-radius:22px;background:#0b0d2ccc;border:4px solid #ffffff30;position:relative}
+#ruta i{position:absolute;inset:4px auto 4px 4px;border-radius:16px;background:linear-gradient(90deg,#7a4dff,#ff4fa0,#ffd23f);transition:width 1s;min-width:28px}
+#ruta span{position:absolute;top:-16px;font-size:50px;transition:left 1s;margin-left:-12px;filter:drop-shadow(0 3px 4px #0008)}
+#dest{position:absolute;left:0;right:0;top:-48px;text-align:center;font-size:32px;line-height:40px;text-shadow:0 2px 3px #000}
+#vit{display:flex;gap:12px;margin-top:14px}.v{flex:1;background:#0b0d2ccc;border-radius:18px;padding:7px 14px 11px;border:4px solid transparent}
+.v b{font-size:25px;display:flex;justify-content:space-between}.v u{display:block;height:13px;border-radius:7px;background:#ffffff26;overflow:hidden}.v u i{display:block;height:100%;border-radius:7px;transition:width .8s}
+.v.mal{border-color:#ff3355;animation:p .6s infinite alternate}@keyframes p{to{background:#ff335588}}
+#carta{left:50px;top:385px;width:690px;background:#fff9ea;color:#2a2147;border-radius:34px;padding:20px 30px 24px;transform:translateX(-900px) rotate(-9deg);transition:transform .55s cubic-bezier(.2,1.4,.4,1);box-shadow:0 14px 0 #00000038;min-height:226px}
+#carta.on{transform:rotate(-1.4deg)}#carta small{color:#8d7fb8;font-size:25px}#nom{font-size:50px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#7a3dff}
+#mot{font-size:38px;line-height:1.12;margin-top:4px;overflow-wrap:anywhere;max-height:128px;overflow:hidden}
+#sello{position:absolute;right:-60px;bottom:-34px;font-size:62px;padding:4px 26px;border-radius:20px;color:#fff;transform:rotate(-8deg) scale(4);opacity:0;white-space:nowrap;border:7px solid #fff;box-shadow:0 8px 0 #0004}#sello.on{transform:rotate(-8deg);opacity:1;transition:.22s}
+#fila{right:50px;top:400px;width:215px;text-align:center;background:#ffd23f;color:#3b2300;border-radius:30px;padding:16px 8px;font-size:26px;line-height:1.1;transform:translateX(420px) rotate(8deg);transition:transform .5s .15s cubic-bezier(.2,1.4,.4,1);box-shadow:0 12px 0 #00000038}#fila.on{transform:rotate(4deg)}#fila b{display:block;font-size:70px;line-height:1.15}
+.glo{max-width:850px;background:#fff;color:#221a3d;border-radius:38px;padding:18px 34px 20px;font-size:43px;line-height:1.13;transform:scale(0);transition:transform .28s cubic-bezier(.3,1.6,.5,1);box-shadow:0 12px 0 #00000040}.glo.on{transform:none}
+.glo small{display:block;font-size:29px;line-height:1.2}.glo:after{content:"";position:absolute;bottom:-42px;border:24px solid transparent;border-top-color:inherit}
+#gbip{left:50px;bottom:1105px;transform-origin:20% 110%;border:0 solid #fff}#gbip small{color:#2f62ff}#gbip:after{left:110px}
+#ggata{left:210px;bottom:1075px;transform-origin:25% 110%;background:#4b2a9c;color:#fff;border:0 solid #4b2a9c}#ggata small{color:#ffd23f}#ggata:after{left:190px}
+#voto{left:50px;right:50px;top:600px;text-align:center;transform:scale(0);transition:transform .3s}#voto.on{transform:none}#voto .t{font-size:66px;-webkit-text-stroke:12px #2a1259;paint-order:stroke fill;color:#ffe14d}
+#duelo{display:flex;height:150px;border-radius:34px;overflow:hidden;border:7px solid #fff;font-size:44px;margin-top:6px}#duelo div{display:flex;flex-direction:column;justify-content:center;line-height:1.05;transition:flex .4s;min-width:250px;flex:1}#duelo b{font-size:62px}#vs{background:#19a864}#vn{background:#e2334a}
+.reloj{height:16px;border-radius:9px;background:#ffffff35;margin-top:12px;overflow:hidden}.reloj i{display:block;height:100%;background:#ffe14d;width:100%}
+#cri{left:50px;right:50px;top:385px;text-align:center;background:#c3143cee;border:7px solid #ffd23f;border-radius:38px;padding:18px 28px 24px;transform:translateY(-1000px);transition:transform .5s cubic-bezier(.2,1.3,.4,1)}#cri.on{transform:none}#cri .t{font-size:66px;line-height:1.08}#cri p{font-size:36px;line-height:1.15}
+#planes{left:50px;right:50px;top:1130px;display:flex;flex-direction:column;gap:9px}#planes div{background:#0b0d2cd8;border-radius:20px;padding:7px 20px;font-size:29px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:en .3s}#planes b{color:#ffd23f}@keyframes en{from{transform:translateX(-200px);opacity:0}}
+#planes .gana{background:#ffd23f;color:#2a1a00;font-size:42px;white-space:normal;text-align:center;padding:16px}#planes .gana b{color:#7a1fd1;display:block}
+#pie{left:50px;width:830px;top:1390px}#cta{background:#ffe14d;color:#2a1259;font-size:46px;line-height:1.05;text-align:center;border-radius:26px;padding:15px 18px;box-shadow:0 9px 0 #b98a00;animation:l .8s infinite alternate}@keyframes l{to{transform:scale(1.02)}}
+#tip{margin-top:22px;font-size:29px;text-align:center;text-shadow:0 2px 5px #000}#turbo{margin-top:8px;height:30px;border-radius:15px;background:#0b0d2ccc;position:relative;overflow:hidden;text-align:center;font-size:21px;line-height:30px}#turbo i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff3d7f,#ff8a3d);transition:width .4s}#turbo span{position:relative}
+#avi{left:50px;right:50px;top:905px;text-align:center;font-size:44px;transform:scale(0);transition:transform .25s;z-index:5}#avi span{display:inline-block;background:linear-gradient(90deg,#ff3d7f,#7a4dff);border:6px solid #fff;border-radius:34px;padding:10px 32px;line-height:1.15}#avi.on{transform:none}
+#nombres{inset:0;pointer-events:none}.n{position:absolute;transform:translate(-50%,-100%);text-align:center;left:0;top:0;will-change:transform}.n>b{font-size:19px;background:#0b0d2cc8;border-radius:10px;padding:1px 9px;white-space:nowrap;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis}.n>p{background:#fff;color:#221a3d;border-radius:18px;font-size:24px;line-height:1.08;padding:7px 13px;margin-bottom:5px;width:max-content;max-width:250px}
+#fin{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:250px 60px 0;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;background:linear-gradient(#1b0d4dcc 30%,#1b0d4d00 52%)}.fin #hud,.fin #pie{opacity:0}#fin.on{opacity:1}#fin .t{font-size:118px;line-height:1;color:#ffe14d;-webkit-text-stroke:18px #2a1259;paint-order:stroke fill}#fin p{font-size:46px;margin-top:18px;line-height:1.15}#fin div{font-size:36px;margin-top:22px;color:#9ff5ff;line-height:1.3}
+</style>
+<div id="e"><canvas id="c"></canvas><div id="sombra"></div><div id="nombres"></div>
+<div id="hud"><div id="ruta"><i id="rb"></i><div id="dest"></div><span id="rn">🚀</span></div><div id="vit"></div></div>
+<div id="carta"><small id="num"></small><div id="nom" class="t"></div><div id="mot"></div><div id="sello" class="t"></div></div>
+<div id="fila">ADELANTÓ<b id="ade" class="t"></b>PUESTOS</div>
+<div id="cri"><div class="t" id="ct"></div><p id="cx"></p><div class="reloj"><i id="cr"></i></div></div><div id="planes"></div>
+<div id="gbip" class="glo"><small class="t" id="ncap"></small><span></span></div><div id="ggata" class="glo"><small class="t">NÉBULA</small><span></span></div>
+<div id="voto"><div class="t">¡DECIDE EL CHAT!</div><div id="duelo"><div id="vs">Escribe 1: SUBE<b class="t">0</b></div><div id="vn">Escribe 2: FUERA<b class="t">0</b></div></div><div class="reloj"><i id="vr"></i></div></div>
+<div id="avi"><span></span></div>
+<div id="pie"><div id="cta" class="t"></div><div id="tip"></div><div id="turbo"><i></i><span>❤️ TOCA LA PANTALLA PARA EL TURBO</span></div></div>
+<div id="fin"><span class="t"></span><p></p><div></div></div></div>
+<script type="importmap">{"imports":{"three":"/three/three.module.js","three/":"/three/"}}</script>
+<script type="module" src="/app.js"></script></html>
