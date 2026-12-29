@@ -1,0 +1,23 @@
+{
+  "segundosVotacion": 20,
+  "turnosPorNoche": 20,
+  "turnosEntreRecuentos": 4,
+  "humanosParaGanar": 7,
+  "maximoHumanosParaGanar": 11,
+  "energiaPorTurno": 6,
+  "likesPorEnergia": 15,
+  "segundosApagon": 18,
+  "likesMinimosApagon": 60,
+  "segundosSinNadie": 10,
+  "puestosPorSeguir": 3,
+  "maximoEnCola": 500,
+  "turnosDeGuardia": 6,
+  "votoDelGuardia": 3,
+  "regalos": [
+    { "monedasMinimas": 200, "accion": "guardia", "texto": "¡Guardia de honor! Tu voto vale 3" },
+    { "monedasMinimas": 100, "accion": "primero", "texto": "Pasas el primero" },
+    { "monedasMinimas": 30, "accion": "escaner", "texto": "Escáner: una pista más para todos" },
+    { "monedasMinimas": 1, "accion": "saltar", "texto": "Adelantas puestos" }
+  ],
+  "palabrasProhibidas": ["puta", "puto", "prostitut", "nazi", "hitler", "violar", "violad", "suicid", "matarme", "porno", "sexo", "sexual", "droga", "cocaina", "maricon", "negrata", "pene", "vagina", "verga", "mierda", "pendej", "culero", "zorra", "http", "www"]
+}
