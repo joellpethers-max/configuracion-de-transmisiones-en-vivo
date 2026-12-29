@@ -1,4 +1,4 @@
-// Todo lo que el sargento sabe y dice: puestos, objetos, excusas, preguntas y vecinos. Aquí se añaden temas nuevos.
+// Todo lo que el sargento sabe y dice: puestos, objetos, excusas y preguntas. Aquí se añaden temas nuevos.
 export const elegir = (l) => l[Math.floor(Math.random() * l.length)];
 export const mezclar = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const limpio = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(.)\1{2,}/g, '$1');
@@ -107,14 +107,6 @@ export const DETALLES = {
   normal: ['Sombra normal', 'Bosteza', 'Chispa le mueve la cola', 'Tiene frío', 'Se rasca la nariz', 'Ronca un poco'],
   raro: ['Su sombra saluda sola', 'No parpadea', 'Chispa le gruñe', 'No echa vaho', 'Tiene dos sombras', 'Su reflejo llega tarde'],
 };
-export const VECINOS = [
-  ['Don Ramón', 'vengo por el pan, siempre vengo por el pan'], ['Abuela Lola', 'traigo empanadas para todos y sé cocinar con nada'], ['El cartero', 'tengo una carta para alguien de ahí dentro'], ['Capitán Remo', 'busco un sitio seco para mi barca'],
-  ['El fontanero', 'arreglo tuberías hasta dormido y traigo herramientas'], ['Doctora Inés', 'soy doctora, curo resfriados y traigo vendas'], ['Primo Nacho', 'soy muy bueno durmiendo'], ['Rosa', 'sé sembrar tomates con poca luz y traigo semillas'],
-  ['Tía Carmen', 'soy enfermera jubilada y traigo un botiquín'], ['Mecánico Paco', 'soy mecánico y arreglo generadores'], ['Panadera Lupe', 'soy panadera y traigo harina y pan'], ['Guardabosques Leo', 'soy cazador y sé vigilar la valla'],
-  ['Granjero Tito', 'soy granjero y traigo gallinas'], ['Payaso Pipo', 'cuento chistes y hago reír hasta a los lobos'], ['Vendedor Max', 'vendo de todo menos comida'], ['Don Gruñón', 'no traigo nada y no pienso ayudar'],
-  ['Abuelo Memo', 'cuento historias y sé sembrar papas'], ['La vecina', 'solo vengo a mirar'], ['Electricista Nora', 'soy electricista y traigo baterías'], ['Profe Elsa', 'soy profesora y canto con los niños'],
-  ['El influencer', 'traigo muchos seguidores pero ningún abrigo'], ['Bombera Sol', 'soy bombera y vigilo de noche'], ['Don Anselmo', 'mi suegra me echó de casa'], ['Beto', 'toco el acordeón y sé doce canciones'],
-];
 export const LLAMADAS = {
   nombre: ['{n}, le veo ahí en la nieve. ¿Qué sabe hacer?', '¡{n}! Dígame qué trae y le abro. Quizá.', '{n}, ¿va a mirar o va a entrar? Escríbame.', '{n}, necesito {b}. ¿Se anima?'],
   todos: ['Me falta {b}. ¿Quién sabe de eso? ¡Escríbanlo!', 'Quedan {q} días de nieve. ¿Quién quiere pasarlos dentro?', 'No abro a cualquiera. Convénzanme en un comentario.', 'Si no tienen oficio, tráiganme una excusa muy buena.', 'Chispa oye pasos. ¿Quién anda ahí? Escriban.'],

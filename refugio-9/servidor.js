@@ -107,7 +107,7 @@ const pronto = () => { aviso ??= setTimeout(() => {
   if (juego.emergencia) enviar('emergenciaVa', { van: juego.emergencia.van, meta: juego.emergencia.meta });
 }, 250); };
 let contesto = null; // corta la espera cuando la persona responde
-let charla = null, ultimoHumano = 0, ultimoTurno = Date.now(), ultimaLlamada = 0;
+let charla = null, ultimoHumano = 0, ultimaLlamada = 0, ultimaMision = 0;
 const oyentes = {
   alComentar(u, t) {
     const r = u && juego.comentar(u, t);
@@ -117,6 +117,7 @@ const oyentes = {
     if (r.tipo === 'opinion') return enviar('opinion', r);
     if (r.tipo === 'cola') novedades.push(r.puesto === 1 ? `📣 ${u}, vas en seguida` : `📋 ${u} está en la fila: nº ${r.puesto}`);
     if (r.tipo === 'nada') return;
+    if (r.tipo === 'acierto') { contesto?.(); return; }
     if (r.tipo === 'aviso') novedades.push(r.texto);
     if (r.tipo === 'tarea' || r.tipo === 'ayuda') {
       enviar(r.tipo, r);
@@ -147,8 +148,8 @@ async function decir(quien, t, tope = 9000) {
 }
 
 async function turno(p) {
-  const { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento, bonus } = p;
-  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento, bonus } });
+  const { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus } = p;
+  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus } });
   estado();
   await esperar(1000);
   await decir('visitante', motivo, 3200);
@@ -231,33 +232,48 @@ async function recuento() {
   await esperar(500);
 }
 
-// Sin nadie en la fila: contesta a quien ya está dentro, llama a quien acaba de llegar y, muy de vez en cuando, aparece un vecino simulado
+// Reto para todo el chat dentro de una sala
+async function mision() {
+  const { titulo, reto, oficio } = juego.abrirMision();
+  enviar('mision', { titulo, reto, oficio, segundos: config.segundosMision / ritmo, puntos: config.puntosPorMision });
+  voz(reto.replace(/[\u{1F300}-\u{1FAFF}]/gu, ''));
+  await Promise.race([esperar(config.segundosMision * 1000), new Promise((ok) => { contesto = ok; })]);
+  contesto = null;
+  const f = juego.cerrarMision();
+  enviar('finMision', f); gente(); estado(); guardar();
+  if (f.ganador) voz(`¡Bien, ${deViva(f.ganador)}!`);
+  await esperar(3600);
+}
+
+// Sin nadie en la fila: contesta a quien ya está dentro, llama a quien acaba de llegar o lanza una misión. Nunca inventa personas
 async function esperaChat() {
   const pasa = (desde, segundos) => Date.now() - desde > segundos * 1000 / ritmo;
   if (charla) {
     const { u, texto } = charla; charla = null;
     enviar('llama');
-    return decir('sargento', `${deViva(u)}: ${charlar(texto, juego.situacion())}`);
+    await decir('sargento', `${deViva(u)}: ${charlar(texto, juego.situacion())}`);
+    return enviar('refugio');
   }
-  if (pasa(ultimoTurno, config.segundosHastaVecino)) { ultimoTurno = Date.now(); const p = juego.siguiente(true); if (p) { await turno(p); ultimoTurno = Date.now(); return true; } }
   if (pasa(ultimaLlamada, juego.llegados.length ? 7 : config.segundosEntreLlamadas)) {
     const quien = juego.llegados.pop(); ultimaLlamada = Date.now();
     enviar('llama');
     await decir('sargento', llamar({ faltan: juego.faltan(), nombre: quien && deViva(quien), quedan: config.dias - juego.dia + 1 }));
-    if (juego.residentes.length && !juego.cola.length) enviar('refugio'); // mientras nadie llama, se ve a la gente trabajar
-    return;
+    return enviar('refugio'); // mientras nadie llama, se ve el interior
   }
+  // Con gente activa hay misiones seguidas; en silencio, una por minuto
+  if (pasa(ultimaMision, Date.now() - ultimoHumano < 90_000 / ritmo ? 12 : 60) && pasa(ultimaLlamada, 6)) { await mision(); ultimaMision = ultimaLlamada = Date.now(); return; }
   await esperar(200);
 }
 
 async function jugada() {
-  if (juego.cola.length) { await turno(juego.siguiente()); ultimoTurno = Date.now(); }
-  else if (await esperaChat() !== true) return;
-  // El recuento y el apagón son para jugarlos: sin nadie escribiendo no salen
+  if (juego.cola.length) await turno(juego.siguiente());
+  else { await esperaChat(); if (!juego.jornada()) return; estado(); guardar(); }
   await vidaDentro();
+  // El recuento, el apagón y las emergencias son para jugarlos: sin nadie escribiendo no salen
   if (Date.now() - ultimoHumano > 120_000 / ritmo || juego.acabo()) return;
   if (juego.tocaApagon()) await apagon();
   else if (juego.tocaEmergencia()) await emergencia();
+  else if (juego.turno % config.turnosEntreMisiones === 0) { await mision(); ultimaMision = Date.now(); }
   if (juego.tocaRecuento()) await recuento();
 }
 for (;;) {
@@ -271,7 +287,7 @@ for (;;) {
     await esperar(2500);
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
-    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = null; juego.escucha = false;
+    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = null; juego.escucha = false;
     enviar('inicio', inicio());
     await esperar(1000);
   }

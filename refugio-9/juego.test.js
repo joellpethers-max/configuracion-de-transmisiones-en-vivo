@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
 import { pensar, analizar } from './cerebro.js';
-import { VECINOS, EMERGENCIAS } from './contenido.js';
+import { EMERGENCIAS } from './contenido.js';
+import { crearMision } from './misiones.js';
 import { nombre } from './tiktok.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url), 'utf8')), TODOS = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const nuevo = (g) => new Juego(config, g);
@@ -39,7 +40,7 @@ test('contesta a las preguntas', () => {
   assert.match(pensar(caso('cuantos dias faltan?')).frase, /día 5 de 30/); assert.match(pensar(caso('quien eres')).frase, /Sargento Morsa/);
 });
 test('ninguna frase sale rota ni demasiado larga', () => {
-  for (const m of [...VECINOS.map((v) => v[1]), 'hola', 'x', '😂', 'soy chef', 'traigo oro', 'te amo', 'eres feo', 'me siguen', 'no se nada', '¿?'])
+  for (const m of ['busco un sitio seco para mi barca', 'soy bombera y vigilo de noche', 'toco el acordeón', 'hola', 'x', '😂', 'soy chef', 'traigo oro', 'te amo', 'eres feo', 'me siguen', 'no se nada', '¿?'])
     for (const r of ['', 'no', 'soy doctora', 'traigo pan', '???']) for (const faltan of [TODOS, ['campo'], []]) for (let i = 0; i < 20; i++) {
       const v = pensar(caso(m, { respuesta: r, faltan, rapido: i % 2 === 1, esperada: i % 4 === 1 })); assert.ok(!/undefined|null|NaN|\{|  /.test(v.frase) && v.frase.length > 4 && v.frase.length < 170, v.frase); }
 });
@@ -72,7 +73,7 @@ test('recuento: se acusa por nombre', () => {
 test('apagón, filtro, bloqueo y partida guardada', () => {
   let j = nuevo(); j.abrirApagon(); j.gustar('5'); j.gustar(10); assert.equal(j.apagon.van, 15); assert.equal(j.cerrarApagon(), false); assert.equal(j.intrusos, 1);
   assert.equal(j.comentar('a1', 's3xo aqui'), null); j.comentar('b1', 'soy panadera'); j.bloquear('b1'); assert.equal(j.cola.length, 0); assert.equal(j.comentar('b1', 'hola'), null);
-  j.siguiente(true); atender(j, 'entra', 'chef'); j = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(j.turno, 1); assert.equal(j.residentes.length, 1); assert.equal(j.reservas, 60);
+  meter(j, ['c9', 'chef']); j = nuevo(JSON.parse(JSON.stringify(j.guardar()))); j.comentar('d9', 'hola'); j.siguiente(); atender(j, 'entra', 'chef'); j = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(j.turno, 2); assert.equal(j.residentes.length, 2); assert.equal(j.meta, 3);
 });
 test('en pantalla sale el nombre del chat', () => {
   assert.equal(nombre({ displayId: 'jeremias.r88', nickname: 'PATO FF' }), 'PATO FF'); assert.equal(nombre({ displayId: 'otro', nickname: 'Pato ff' }), 'otro'); assert.equal(nombre({ displayId: 'jeremias.r88', nickname: 'PATO FF' }), 'PATO FF'); assert.equal(nombre({ displayId: 'ana1', nickname: '✨🔥' }), 'ana1');
@@ -88,6 +89,18 @@ test('emergencia: ayuda todo el chat, con tope por persona', () => {
   j.comentar('ana', e.palabra); assert.equal(e.van, v + 2); for (let i = 0; i < 9; i++) j.comentar('fuera1', e.palabra); assert.equal(e.van, v + 8); j.gustar(16); assert.equal(e.van, v + 10); assert.equal(j.cola.length, 0);
   e.van = e.meta; const r = j.cerrarEmergencia(); assert.ok(r.exito); assert.equal(r.heroe, 'fuera1');
   for (const x of EMERGENCIAS) assert.ok(x.re.test(x.palabra.toLowerCase()), x.palabra);
+});
+test('misiones: siempre tienen solución y premian dentro y fuera', () => {
+  for (let i = 0; i < 4000; i++) { const m = crearMision(); assert.ok(m.ok(`es ${m.respuesta}!`), m.reto + m.respuesta); assert.ok(!m.ok('hola que tal') && m.reto.length < 110, m.reto); }
+  const j = nuevo(); meter(j, ['ana', 'chef'], ['eva', 'campo']); let m = j.abrirMision(); assert.equal(j.comentar('fuera1', m.respuesta).dentro, false); assert.notEqual(j.comentar('ana', m.respuesta)?.tipo, 'acierto'); assert.equal(j.cerrarMision().ganador, 'fuera1');
+  j.abrirMision(); const fila = j.cola.length; j.mision.ok = () => false; j.comentar('otro', '37'); j.comentar('otro2', 'mmm'); assert.equal(j.cola.length, fila); j.cerrarMision();
+  j.comentar('fuera1', 'puedo entrar'); assert.equal(j.cola.at(-1).bonus, 20); m = j.abrirMision(); const r = j.reservas; j.comentar('ana', m.respuesta); assert.equal(j.reservas, r + 5);
+});
+test('sin nadie nuevo, el trabajo de la gente hace pasar los días', () => {
+  const j = nuevo(); assert.equal(j.siguiente(), null); meter(j, ['ana', 'chef'], ['beto', 'campo']); const dia = j.dia; for (let i = 0; i < 20; i++) { j.residentes[0].ultima = 0; j.comentar('ana', 'cocinar'); } assert.ok(j.jornada() && j.jornada() && !j.jornada()); assert.equal(j.dia, dia + 1);
+});
+test('con 4 espectadores se puede ganar trabajando', () => {
+  let g = 0; for (let k = 0; k < 100; k++) { const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', 'campo'], ['caro', 'medico'], ['dani', 'obrero']); while (!j.acabo()) { for (const p of j.residentes) if (Math.random() < .5) { p.ultima = 0; j.comentar(p.usuario, { chef: 'cocinar', campo: 'regar', medico: 'curar', obrero: 'reparar' }[p.oficio]); } if (Math.random() < .12) { const m = j.abrirMision(); j.comentar('ana', m.respuesta); j.cerrarMision(); } if (j.jornada()) j.terminarObra(); } g += j.terminar().gano; } console.log(JSON.stringify({ cuatro: g })); assert.ok(g > 55);
 });
 test('expediciones y obras', () => {
   const j = nuevo(); meter(j, ['ana', 'guerra'], ['beto', 'chef']); assert.equal(j.comentar('ana', 'quiero explorar').tipo, 'explora'); assert.equal(j.comentar('beto', 'explorar').tipo, 'aviso'); assert.equal(j.volverExpedicion(), null); assert.ok(j.gente()[0].fuera);

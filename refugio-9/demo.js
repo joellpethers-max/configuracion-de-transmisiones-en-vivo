@@ -12,6 +12,7 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
   cada(() => {
     if (juego.emergencia) { alComentar(al(NOMBRES), juego.emergencia.palabra); return alGustar(5); }
     if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([SALAS[p.oficio].verbo, SALAS[p.oficio].verbo, 'explorar', 'qué rico huele', 'tengo sueño jaja'])); }
+    if (juego.mision && Math.random() < .2) alComentar(al(NOMBRES), juego.mision.respuesta);
     if (juego.acusaciones) alComentar(al(NOMBRES), juego.elenco[0] ? al(juego.elenco).usuario : 'nadie');
     else if (juego.escucha) Math.random() < .3 ? alComentar(juego.ventana.usuario, al(RESPUESTAS)) : alComentar(al(NOMBRES), al(['sí, que entre', 'no, miente', 'dale']));
   }, 1500);

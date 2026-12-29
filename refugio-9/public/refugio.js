@@ -67,7 +67,7 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
         p.fuera = d.fuera; p.aprendiz = d.aprendiz; p.hechas = d.hechas;
       }
     },
-    ver(o = null) { visible = true; foco = o; if (o) { const r = salas.find((s) => s.o === o).r, s = 988 / r.w; meta = { s, x: 46 - r.x * s, y: 510 - r.y * s }; } else meta = { s: 1, x: 0, y: 0 }; if (!lienzo.classList.contains('on')) cam = { ...meta }; lienzo.classList.add('on'); },
+    ver(o = null) { visible = true; foco = o; if (o) { const r = salas.find((s) => s.o === o).r, s = 988 / r.w; meta = { s, x: 46 - r.x * s, y: 552 - r.y * s }; } else meta = { s: 1, x: 0, y: 0 }; if (!lienzo.classList.contains('on')) cam = { ...meta }; lienzo.classList.add('on'); },
     salir() { visible = false; alarma = null; },
     ocultar() { lienzo.classList.remove('on'); },
     alarma(d) { alarma = d; },
