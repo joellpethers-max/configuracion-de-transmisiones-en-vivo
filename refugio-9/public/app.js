@@ -9,70 +9,88 @@ addEventListener('resize', ajustar); ajustar();
 if (location.hash === '#ventana') setTimeout(() => resizeTo(Math.round(innerHeight * 9 / 16) + outerWidth - innerWidth, outerHeight), 800); // ventana propia: justo 9:16
 const on = (i, v = true) => $(i).classList.toggle('on', v), pon = (i, t) => { $(i).textContent = t; };
 
-// ---- Sonido: un clic en la página lo activa (lo exige el navegador) ----
-let ac, viento; const activar = () => {
-  if (!ac) { ac = new AudioContext(); const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 1.2; g.gain.value = .035; s.connect(f).connect(g).connect(ac.destination); s.start(); viento = f; }
+// ---- Sonido: en la ventana de iniciar.bat suena solo; en otras espera al primer clic ----
+let ac, salida, viento, hablando = false, vivo = true;
+const activar = () => {
+  if (!ac) {
+    ac = new AudioContext(); const lim = ac.createDynamicsCompressor(); salida = ac.createGain(); salida.gain.value = .7; salida.connect(lim).connect(ac.destination);
+    const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const x = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); x.buffer = b; x.loop = true; f.type = 'bandpass'; f.frequency.value = 380; g.gain.value = .01; x.connect(f).connect(g).connect(salida); x.start(); viento = f;
+  }
   ac.resume();
 };
-addEventListener('click', activar); activar(); // en la ventana de iniciar.bat suena sin clic; en otras, espera al primero
-const tono = (f, t = 0, d = .16, tipo = 'triangle', vol = .12, hasta = f) => { if (ac?.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), z = ac.currentTime + t; o.type = tipo; o.frequency.setValueAtTime(f, z); o.frequency.exponentialRampToValueAtTime(hasta, z + d); g.gain.setValueAtTime(vol, z); g.gain.exponentialRampToValueAtTime(.001, z + d); o.connect(g).connect(ac.destination); o.start(z); o.stop(z + d); };
+addEventListener('click', activar); activar();
+const tono = (f, t = 0, d = .16, tipo = 'triangle', vol = .12, hasta = f) => { if (ac?.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), z = ac.currentTime + t; o.type = tipo; o.frequency.setValueAtTime(f, z); o.frequency.exponentialRampToValueAtTime(hasta, z + d); g.gain.setValueAtTime(vol, z); g.gain.exponentialRampToValueAtTime(.001, z + d); o.connect(g).connect(salida); o.start(z); o.stop(z + d); };
 const notas = (l, paso = .11, ...r) => l.forEach((f, i) => tono(f, i * paso, ...r));
-const golpe = () => { tono(150, 0, .28, 'sine', .5, 38); tono(900, 0, .05, 'square', .06, 200); }, susto = () => { for (const f of [233, 247, 370, 392]) tono(f, 0, 1.3, 'sawtooth', .05, f * .94); tono(60, 0, 1, 'sine', .4, 30); };
-let compas = 0, pulso = 0; setInterval(() => { // música de suspense; el corazón late más rápido al votar
-  if (ac?.state !== 'running') return; compas++; viento.frequency.value = 330 + Math.sin(compas * .13) * 130;
-  if (fase === 'recuento' || fase === 'voto' || fase === 'apagon') { if (compas % (fase === 'voto' ? 4 : 5) === 0) { tono(58, 0, .16, 'sine', .32, 40); tono(52, .17, .16, 'sine', .22, 36); } } else if (compas % 16 === 0) for (const f of [[110, 131, 165], [98, 131, 156], [87, 110, 131], [82, 104, 123]][Math.floor(compas / 16) % 4]) tono(f, 0, 3.6, 'triangle', .022);
-  if (compas % 16 === 6 && fase === 'turno') tono([440, 494, 392, 523][pulso++ % 4], 0, .8, 'sine', .018);
-}, 230);
+const golpe = () => { tono(150, 0, .28, 'sine', .4, 38); tono(900, 0, .05, 'square', .05, 200); }, susto = () => { for (const f of [233, 247, 370, 392]) tono(f, 0, 1.1, 'sawtooth', .035, f * .94); tono(60, 0, 1, 'sine', .3, 30); };
+// Música de puntillas; baja cuando alguien habla. El corazón solo late al decidir y en el recuento
+const BAJO = [110, 0, 0, 131, 0, 123, 0, 0, 98, 0, 0, 123, 0, 110, 0, 0], PIZ = [0, 0, 440, 0, 0, 0, 523, 494, 0, 0, 392, 0, 0, 330, 0, 0];
+let compas = 0; setInterval(() => {
+  if (ac?.state !== 'running' || !vivo) return; const i = compas++ % 16, v = hablando ? .35 : 1; viento.frequency.value = 330 + Math.sin(compas * .13) * 130;
+  if (fase === 'juicio' || fase === 'recuento' || fase === 'apagon') { if (i % 4 === 0) { tono(58, 0, .16, 'sine', .16, 40); tono(52, .17, .16, 'sine', .1, 36); } return; }
+  if (BAJO[i]) tono(BAJO[i], 0, .3, 'triangle', .09 * v); if (PIZ[i] && (compas >> 4) % 4 !== 3) tono(PIZ[i], 0, .22, 'sine', .035 * v); if (i % 4 === 2) tono(5200, 0, .03, 'square', .004 * v);
+}, 210);
 const voz = (texto, quien, nombre) => {
-  if (!ac || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(texto); u.lang = 'es-MX'; const es = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('es'));
-  if (quien === 'sargento') { u.pitch = .45; u.rate = 1.08; if (es[0]) u.voice = es[0]; } else { const r = azar(nombre + 'voz'); u.pitch = .8 + r() * .9; u.rate = 1 + r() * .15; const v = es[Math.floor(r() * es.length)]; if (v) u.voice = v; }
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(texto.replace(/[^\p{L}\p{N}\s.,;:¿?¡!«»%+-]/gu, ' ')); u.lang = 'es-MX'; const es = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('es'));
+  if (quien === 'sargento') { u.pitch = .5; u.rate = 1.22; if (es[0]) u.voice = es[0]; } else { const r = azar(nombre + 'voz'); u.pitch = .85 + r() * .85; u.rate = 1.2; const v = es[Math.floor(r() * es.length)]; if (v) u.voice = v; }
+  u.onstart = () => { hablando = true; }; u.onend = u.onerror = () => { hablando = false; };
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 
 // ---- Estado permanente ----
-let est = null, regalos = [], fase = 'libre', actual = null, roles = {};
-const CTA = { voto: 'ESCRIBE 1 = ENTRA   ·   2 = FUERA', apagon: '¡TOCA LA PANTALLA! ¡LIKES PARA LA LUZ!', recuento: '¿QUIÉN ES EL IMITADOR?', fin: '¿ENTRAS ESTA NOCHE? ¡ESCRÍBELO!' };
-const cta = () => { $('ojo').style.opacity = est?.ojos.length && (fase === 'libre' || fase === 'fin') ? 1 : 0; pon('cta', CTA[fase] ?? '¿POR QUÉ TE DEJO ENTRAR? ¡ESCRÍBELO!'); };
-const tips = () => [`🚪 ${est.enCola} en la fila` + (est.proximos.length ? `: ${est.proximos.map((p) => p.usuario).join(', ')}` : ''), est.ojos.length ? `👁️ Mejor ojo: ${est.ojos.map((o) => `${o.usuario} ${o.puntos}`).join(' · ')}` : '👁️ Vota bien y sube a MEJOR OJO', '❤️ Los likes dan energía: sin luz hay menos pistas', '➕ Sígueme y adelantas puestos', '⚠️ Dos pistas raras… mala señal',
-  ...regalos.map((r) => `🎁 ${r.monedasMinimas}+ monedas: ${r.texto}`), ...(est.guardia ? [`🎖️ ${est.guardia} es guardia de honor: su voto vale 3`] : []), ...(est.top.length ? [`💛 Gracias a ${est.top.join(', ')}`] : []), ...(est.record ? [`🏆 Récord: ${est.record} noches seguidas`] : [])];
-let it = 0; setInterval(() => { if (est) { const l = tips(); pon('tip', l[it++ % l.length]); } }, 3400);
+let est = null, regalos = [], fase = 'libre', actual = null, roles = {}, chat = '';
+const CTA = { escucha: '¿LE CREES? ESCRIBE SÍ O NO', juicio: 'EL SARGENTO DECIDE…', apagon: '¡TOCA LA PANTALLA! ¡LIKES PARA LA LUZ!', recuento: '¿QUIÉN ES EL IMITADOR? ESCRIBE SU NOMBRE' };
+const cta = () => { $('ojo').style.opacity = est?.ojos.length && fase === 'fin' ? 1 : 0; pon('cta', CTA[fase] ?? '¿QUÉ SABES HACER? ¡ESCRÍBELO Y ENTRA!'); };
+const tips = () => [`🚪 ${est.enCola ? `${est.enCola} en la fila: ${est.proximos.map((p) => p.usuario).join(', ')}` : 'No hay fila: ¡entras ya!'}`, '🔁 ¿Te rechazó? Escribe una razón mejor', ...(est.ojos.length ? [`👁️ Mejor ojo: ${est.ojos.map((o) => `${o.usuario} ${o.puntos}`).join(' · ')}`] : []), '➕ Sígueme y adelantas 3 puestos', '👁️ Uno de cada cuatro es un Imitador…',
+  ...regalos.map((r) => `🎁 ${r.monedasMinimas}+ monedas: ${r.texto}`), ...(est.top.length ? [`💛 Gracias a ${est.top.join(', ')}`] : []), ...(est.record ? [`🏆 Récord: ${est.record} noches`] : [])];
+let it = 0, tipHasta = 0; setInterval(() => { if (est && performance.now() > tipHasta) { const l = tips(); pon('tip', l[it++ % l.length]); } }, 3200);
+const reloj = () => pon('nn', `NOCHE ${est?.noche ?? 1} · ${chat === 'esperando' ? '🔴 SIN CHAT' : '🟢 CHAT'}`);
 function estado(d) {
-  est = d; const min = Math.min(360, Math.round(d.turno / d.turnos * 360)); pon('hora', `0${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`); pon('nn', `NOCHE ${d.noche} · FIN 06:00`);
-  pon('hum', `🏠 Dentro ${d.dentro} · meta ${d.meta}`); pon('fue', `🚫 ${d.fuera}`); $('bh').style.width = `${Math.min(100, d.dentro / d.meta * 100)}%`; pon('ene', `⚡ Energía ${d.energia} %`); $('be').style.width = `${d.energia}%`; $('be').style.background = d.energia < 25 ? '#ff5a48' : '#ffd76a'; $('ene').className = d.energia < 25 ? 'baja' : '';
+  est = d; const min = Math.min(360, Math.round(d.turno / d.turnos * 360)); pon('hora', `0${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`); reloj();
+  pon('hum', `TRIPULACIÓN ${d.cubiertos}/6 · META ${d.meta}`); $('pu').replaceChildren(...d.puestos.map((p) => { const x = document.createElement('span'); x.textContent = p.icono; x.className = p.quien ? 'si' : ''; return x; }));
+  const f = d.puestos.filter((p) => !p.quien).slice(0, 3), b = document.createElement('b'); b.textContent = f.length ? 'SE BUSCA: ' : 'TRIPULACIÓN COMPLETA: '; $('busca').replaceChildren(b, f.length ? f.map((p) => `${p.icono} ${p.nombre}`).join('   ') : 'solo entra gente genial');
   pon('fr', d.faltanRecuento); pon('frt', d.faltanRecuento === 1 ? 'turno al recuento' : 'para el recuento');
   $('ol').replaceChildren(...d.ojos.map((o, i) => { const p = document.createElement('p'), s = document.createElement('span'), n = document.createElement('i'); n.style.fontStyle = 'normal'; s.textContent = `${i + 1}. ${o.usuario}`; n.textContent = o.puntos; p.append(s, n); return p; })); E.cola(d.proximos); cta();
 }
 function cuenta(i, s) { const x = $(i); x.style.transition = 'none'; x.style.width = '100%'; x.getBoundingClientRect(); x.style.transition = `width ${s}s linear`; x.style.width = '0'; }
 let ta, tg; const avisar = (t) => { q('#avi span').textContent = t; on('avi'); clearTimeout(ta); ta = setTimeout(() => on('avi', false), 2800); };
 const grande = (a, b = '', rojo = false, ms = 0) => { q('#gran .t').textContent = a; q('#gran p').textContent = b; $('gran').classList.toggle('rojo', rojo); on('gran'); clearTimeout(tg); if (ms) tg = setTimeout(() => on('gran', false), ms); };
-const limpiar = () => { ['carta', 'dial', 'voto', 'ap', 'gran', 'sello'].forEach((i) => on(i, false)); $('pis').replaceChildren(); $('nombres').replaceChildren(); E.habla(null); };
-E.alPintar = () => { if (fase !== 'recuento') return; for (const [n, x, y, ve] of E.elenco()) { const b = [...$('nombres').children].find((e) => e.dataset.n === n); if (b) { b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; b.style.opacity = ve ? 1 : .85; } } };
-E.alCatapulta = () => { tono(180, 0, .7, 'sine', .3, 1500); tono(2600, .85, .5, 'sine', .07); };
+const limpiar = () => { ['carta', 'dial', 'oye', 'jui', 'ap', 'gran', 'sello'].forEach((i) => on(i, false)); $('nombres').replaceChildren(); $('nombres').style.opacity = 1; E.habla(null); };
+const marca = (n) => [...$('nombres').children].find((e) => e.dataset.n === n);
+E.alPintar = () => { if (fase !== 'recuento') return; for (const [n, x, y, ve] of E.elenco()) { const b = marca(n); if (b) { b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; b.style.opacity = ve ? 1 : .8; } } };
+E.alCatapulta = () => { tono(180, 0, .7, 'sine', .25, 1500); tono(2600, .85, .5, 'sine', .05); };
 
 const HACER = {
-  inicio(d) { regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; estado(d); },
+  inicio(d) { regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; E.noche(); estado(d); },
   estado,
-  llega({ persona: p }) { limpiar(); fase = 'turno'; actual = p; E.llega(p); $('foto').src = E.foto(p.usuario, p.motivo); pon('num', `${p.vecino ? 'VECINO DEL BOSQUE' : 'PIDE ENTRAR'} · Nº ${p.numero}`); pon('nom', p.usuario); pon('mot', `«${p.motivo}»`); $('fila').style.display = p.primero || p.adelantados ? '' : 'none'; pon('fila', p.primero ? '⭐ PASÓ EL PRIMERO' : `ADELANTÓ ${p.adelantados}`); setTimeout(() => { on('carta'); notas([294, 440], .13); }, 1300); for (let i = 0; i < 6; i++) tono(120, i * .24, .06, 'square', .035, 70); cta(); },
-  dice(d) { const s = d.quien === 'sargento'; $('dial').className = s ? 'on' : 'on v'; q('#dial b').textContent = s ? 'SARGENTO MORSA' : actual?.usuario ?? ''; q('#dial span').textContent = d.texto; E.habla(d.quien); voz(d.texto, d.quien, actual?.usuario ?? ''); clearTimeout(roles.t); roles.t = setTimeout(() => { on('dial', false); E.habla(null); }, d.ms - 60); },
-  votacion(d) { fase = 'voto'; clearTimeout(roles.t); on('dial', false); E.votando(); $('pis').replaceChildren(...[0, 1, 2].map(() => ficha('PISTA', '?', ''))); HACER.votos({ si: 0, no: 0 }); on('voto'); cuenta('vr', d.segundos); notas([392, 392, 587], .14); cta(); },
-  pista(p) { const x = ficha(`${p.icono} ${p.nombre}`, p.valor, p.prueba === 'oscuro' ? 'mal' : p.rara ? 'mal' : 'ok'), libre = [...$('pis').children].find((e) => e.className === 'pi'); if (libre && p.prueba !== 'escaner') libre.replaceWith(x); else $('pis').append(x); E.pista(p); if (p.rara) { tono(196, 0, .5, 'sawtooth', .07, 185); tono(208, 0, .5, 'sawtooth', .07, 196); } else notas([659, 880], .08, .14, 'triangle', .07); if (p.prueba === 'perro') p.rara ? tono(95, .1, .7, 'sawtooth', .12, 70) : [0, .2].forEach((z) => tono(620, .1 + z, .09, 'square', .07, 380)); },
-  votos(d) { q('#vs b').textContent = d.si; q('#vn b').textContent = d.no; const t = d.si + d.no + 2; $('vs').style.flex = (d.si + 1) / t; $('vn').style.flex = (d.no + 1) / t; },
-  finVotacion(d) { HACER.votos(d); fase = 'turno'; cta(); if (d.empate) avisar('¡Empate! Decide el sargento'); else notas([523, 523], .12, .08, 'square', .05); setTimeout(() => { on('voto', false); $('pis').replaceChildren(); }, 2100); },
-  resultado(d) { E.resultado(d); setTimeout(() => { const s = $('sello'); s.textContent = d.entra ? 'ADENTRO' : 'AL BOSQUE'; s.style.color = d.entra ? '#23945c' : '#c93a3a'; on('sello'); golpe(); }, 430);
-    setTimeout(() => { on('carta', false); on('sello', false); if (d.entra) { grande('¿SEGUROS?', 'La verdad se sabrá en el recuento…', false, 1500); notas([523, 659, 784], .1); } else if (d.imitador) { grande('¡IMITADOR!', '¡Bien visto, chat!', false, 2600); susto(); notas([523, 659, 784, 1047], .1, .2, 'triangle', .12); } else { grande('ERA HUMANO…', `${d.usuario} se queda en la nieve`, true, 2600); notas([330, 294, 247, 196], .2, .35, 'triangle', .1); } }, 1250); },
+  novedades({ lista }) { pon('tip', lista.at(-1)); tipHasta = performance.now() + 2600; tono(1320, 0, .09, 'sine', .04); },
+  llama() { limpiar(); fase = 'libre'; cta(); },
+  llega({ persona: p }) { limpiar(); fase = 'turno'; actual = p; E.llega(p); pon('num', `${p.vecino ? 'VECINO DEL BOSQUE' : p.intento > 1 ? `INTENTO ${p.intento}` : 'PIDE ENTRAR'} · Nº ${p.numero}`); pon('nom', p.usuario); pon('mot', `«${p.motivo}»`); $('fila').style.display = p.primero || p.adelantados ? '' : 'none'; pon('fila', p.primero ? '⭐ PASÓ EL PRIMERO' : `ADELANTÓ ${p.adelantados}`); setTimeout(() => { $('foto').src = E.foto(p.usuario, p.motivo); on('carta'); notas([294, 440], .13); }, 500); for (let i = 0; i < 5; i++) tono(120, i * .2, .06, 'square', .03, 70); cta(); },
+  dice(d) { const s = d.quien === 'sargento'; on('oye', false); $('dial').className = s ? 'on' : 'on v'; q('#dial b').textContent = s ? 'SARGENTO MORSA' : actual?.usuario ?? ''; q('#dial span').textContent = d.texto; E.habla(d.quien); voz(d.texto, d.quien, actual?.usuario ?? ''); if (s) roles.pregunta = d.texto; clearTimeout(roles.t); roles.t = setTimeout(() => { on('dial', false); E.habla(null); }, d.ms - 40); },
+  escucha({ segundos }) { fase = 'escucha'; cta(); if (!segundos) { roles.op = ''; return; } q('#oye h2').textContent = `✍️ ${actual?.usuario}, contesta en el chat`; q('#oye p').textContent = (roles.pregunta ?? '').split(/(?=¿)/).pop(); q('#oye small').textContent = roles.op || 'Los demás: ¿le creen? Escriban SÍ o NO'; on('oye'); E.votando(); cuenta('vr', segundos); notas([392, 587], .12); },
+  opinion(d) { roles.op = `👍 ${d.aFavor}     👎 ${d.enContra}`; q('#oye small').textContent = roles.op; tono(d.aFavor > d.enContra ? 784 : 330, 0, .07, 'sine', .04); },
+  respuesta({ texto }) { pon('mot', `«${texto}»`); notas([659, 880], .08, .12, 'triangle', .06); },
+  juicio() { fase = 'juicio'; on('oye', false); on('dial', false); E.votando(); const m = q('#jui .m'); m.classList.add('pe'); m.children[0].style.cssText = ''; m.children[1].textContent = ''; q('#jui h2').textContent = '¿Le sirve a la tripulación?'; on('jui'); cta(); },
+  nota({ utilidad, minima }) { const m = q('#jui .m'), [i, b, u] = m.children; m.classList.remove('pe'); u.style.left = `${minima}%`; i.style.width = '0'; i.getBoundingClientRect(); i.style.width = `${Math.max(7, utilidad)}%`; i.style.background = utilidad >= minima ? '#35b877' : '#e0503f'; let n = 0; const z = setInterval(() => { n = Math.min(utilidad, n + Math.ceil(utilidad / 14)); b.textContent = n; tono(300 + n * 6, 0, .05, 'square', .02); if (n >= utilidad) clearInterval(z); }, 75); q('#jui h2').textContent = 'Utilidad para el refugio'; E.pista({ prueba: 'perro', rara: utilidad < minima }); },
+  resultado(d) { fase = 'turno'; cta(); on('jui', false); on('dial', false); E.resultado({ entra: d.entra }); setTimeout(() => { const s = $('sello'); s.textContent = d.entra ? 'ACEPTADO' : 'RECHAZADO'; s.style.color = d.entra ? '#23945c' : '#c93a3a'; on('sello'); golpe(); }, 430);
+    setTimeout(() => { on('carta', false); on('sello', false); const p = est.puestos.find((x) => x.oficio === d.oficio); if (d.entra) { grande('¡A BORDO!', p ? `${d.usuario} ayuda en ${p.nombre} ${p.icono}` : `${d.usuario} se ganó un sitio`, false, 1500); notas([523, 659, 784], .1); } else { grande('HOY NO…', d.faltan ? `¡Otra vez! Hace falta ${d.faltan}` : '¡Prueba con otra razón!', true, 1700); notas([330, 294, 247], .16, .3, 'triangle', .08); } }, 1150); },
   regalo(d) { avisar(`🎁 ${d.usuario}: ${d.texto}`); notas([880, 1175, 1568], .08); },
-  apagon(d) { limpiar(); fase = 'apagon'; E.apagon(); grande('¡APAGÓN!', 'Algo se acerca a la valla. ¡Llenen la barra de likes!', true); on('ap'); HACER.apagonVa(d); cuenta('ar', d.segundos); susto(); cta(); },
+  apagon(d) { limpiar(); fase = 'apagon'; E.apagon(); grande('¡APAGÓN!', 'Algo se acerca. ¡Llenen la barra de likes!', true); on('ap'); HACER.apagonVa(d); cuenta('ar', d.segundos); susto(); cta(); },
   apagonVa(d) { q('#ap .b i').style.width = `${Math.min(100, d.van / d.meta * 100)}%`; q('#ap .b span').textContent = `❤️ ${Math.min(d.van, d.meta)} / ${d.meta}`; },
-  finApagon({ exito }) { on('ap', false); fase = 'libre'; E.finApagon(exito); if (exito) { grande('¡VOLVIÓ LA LUZ!', 'El chat salvó el refugio', false, 3600); notas([262, 392, 523, 784], .1, .25); } else { grande('ALGO ENTRÓ…', 'Se coló en la oscuridad. Cuidado en el recuento.', true, 3900); susto(); } cta(); },
-  recuento(d) { limpiar(); fase = 'recuento'; E.recuento(d.elenco); $('nombres').replaceChildren(...d.elenco.map((p) => { const b = document.createElement('b'); b.dataset.n = b.textContent = p.usuario; return b; })); grande('RECUENTO', d.total ? `Hay ${d.total} dentro. ¿Todos son humanos?` : 'El refugio está vacío…'); notas([196, 185, 175], .4, .6, 'triangle', .1); cta(); },
-  recuentoOscuro() { grande('…', 'Se apaga la luz'); $('nombres').style.opacity = 0; E.oscuro(); tono(400, 0, .5, 'sine', .2, 50); },
-  recuentoVerdad(d) { $('nombres').style.opacity = 1; E.verdad(d); for (const b of $('nombres').children) { if (d.imitadores.includes(b.dataset.n)) { b.className = 'im'; b.textContent = `👁️ ${b.dataset.n}`; } else if (d.perdidos.includes(b.dataset.n)) { b.className = 'pe'; b.textContent = `Falta ${b.dataset.n}`; } }
-    const n = d.imitadores.length + d.intrusos, f = d.perdidos.length; if (n) { grande(n === 1 ? '¡HABÍA UN IMITADOR!' : `¡${n} IMITADORES!`, (f === 1 ? `Desapareció ${d.perdidos[0]}.` : f ? `Desaparecieron ${d.perdidos.join(' y ')}.` : 'No se llevó a nadie.') + ` Quedan ${d.quedan}.` + (d.intrusos ? ' El del apagón también atacó.' : ''), true); susto(); } else { grande(d.quedan ? '¡TODOS HUMANOS!' : 'NADIE EN CASA', d.quedan ? `Siguen los ${d.quedan} a salvo` : 'Hay que dejar entrar a alguien'); notas([523, 659, 784, 1047], .12, .3); } },
+  finApagon({ exito }) { on('ap', false); fase = 'libre'; E.finApagon(exito); if (exito) { grande('¡VOLVIÓ LA LUZ!', 'El chat salvó el refugio', false, 3000); notas([262, 392, 523, 784], .1, .25); } else { grande('ALGO ENTRÓ…', 'Cuidado en el próximo recuento', true, 3000); susto(); } cta(); },
+  recuento(d) { limpiar(); fase = 'recuento'; E.recuento(d.elenco); $('nombres').replaceChildren(...d.elenco.map((p) => { const b = document.createElement('b'), n = document.createElement('span'), x = document.createElement('small'); b.dataset.n = n.textContent = p.usuario; x.textContent = p.detalle; b.append(n, x); return b; })); grande('RECUENTO', `Hay ${d.total} dentro. Uno puede ser un Imitador`); on('ap'); q('#ap .b i').style.width = '0'; q('#ap .b span').textContent = 'ACUSA EN EL CHAT'; cuenta('ar', d.segundos); notas([196, 185, 175], .4, .6, 'triangle', .1); cta(); },
+  acusados({ votos }) { for (const b of $('nombres').children) { let e = b.querySelector('em'); const n = votos[b.dataset.n]; if (!n) { e?.remove(); continue; } if (!e) { e = document.createElement('em'); b.append(e); } e.textContent = `👉 ${n}`; } tono(520, 0, .06, 'square', .03); },
+  expulsado(d) { on('ap', false); on('dial', false); E.expulsa(d); const b = marca(d.usuario); if (b) b.className = d.imitador ? 'im' : 'pe'; grande(d.imitador ? '¡ERA IMITADOR!' : 'ERA HUMANO…', `El chat echó a ${d.usuario}`, !d.imitador); d.imitador ? notas([523, 659, 784, 1047], .1, .2) : notas([330, 294, 247, 196], .2, .35, 'triangle', .1); },
+  recuentoOscuro() { on('ap', false); on('dial', false); grande('…', 'Se apaga la luz'); $('nombres').style.opacity = 0; E.oscuro(); tono(400, 0, .5, 'sine', .2, 50); },
+  recuentoVerdad(d) { $('nombres').style.opacity = 1; E.verdad(d); for (const b of $('nombres').children) { b.querySelector('small')?.remove(); b.querySelector('em')?.remove(); const t = b.firstChild; if (d.imitadores.includes(b.dataset.n)) { b.className = 'im'; t.textContent = `👁️ ${b.dataset.n}`; } else if (d.perdidos.includes(b.dataset.n)) { b.className = 'pe'; t.textContent = `Falta ${b.dataset.n}`; } }
+    const n = d.imitadores.length + d.intrusos, f = d.perdidos.length; if (n) { grande(n === 1 ? '¡HABÍA UN IMITADOR!' : `¡${n} IMITADORES!`, (f === 1 ? `Desapareció ${d.perdidos[0]}.` : f ? `Desaparecieron ${d.perdidos.join(' y ')}.` : 'No se llevó a nadie.') + ` Quedan ${d.quedan}.`, true); susto(); } else { grande('¡TODOS HUMANOS!', `Siguen los ${d.quedan} a salvo`); notas([523, 659, 784, 1047], .12, .3); } },
   finRecuento() { limpiar(); fase = 'libre'; E.finRecuento(); cta(); },
-  amanecer(d) { limpiar(); fase = 'fin'; E.amanece(d.gano, d.residentes); const o = d.ojos[0]; grande(d.gano ? '¡AMANECIÓ!' : 'NO BASTÓ…', (d.gano ? `${d.dentro} humanos a salvo. ¡Noche ${d.noche} superada!` : `Quedaron ${d.dentro} y hacían falta ${d.meta}. Volvemos a la noche 1.`) + (o ? ` 👁️ Mejor ojo: ${o.usuario} (${o.puntos})` : ''), !d.gano); d.gano ? notas([392, 523, 659, 784, 1047, 784, 1047], .17, .5) : notas([330, 311, 294, 220], .35, .7, 'triangle', .12); cta(); },
-  nuevaNoche(d) { limpiar(); fase = 'libre'; E.noche(); grande(`NOCHE ${d.noche}`, 'El refugio está vacío. ¿Quién llama a la puerta?', false, 3500); cta(); },
+  amanecer(d) { limpiar(); fase = 'fin'; E.amanece(d.gano, d.residentes); const o = d.ojos[0]; grande(d.gano ? '¡AMANECIÓ!' : 'NO BASTÓ…', (d.gano ? `${d.cubiertos} puestos cubiertos. ¡Noche ${d.noche} superada!` : `${d.cubiertos} puestos de ${d.meta}. Volvemos a la noche 1.`) + (o ? ` 👁️ Mejor ojo: ${o.usuario} (${o.puntos})` : ''), !d.gano); d.gano ? notas([392, 523, 659, 784, 1047, 784, 1047], .17, .5) : notas([330, 311, 294, 220], .35, .7, 'triangle', .12); cta(); },
+  nuevaNoche(d) { limpiar(); fase = 'libre'; E.noche(); grande(`NOCHE ${d.noche}`, 'El refugio está vacío. ¿Quién se apunta?', false, 3000); cta(); },
+  latido(d) { chat = d.chat; reloj(); },
 };
-function ficha(a, b, clase) { const x = document.createElement('div'), s = document.createElement('small'); x.className = clase ? `pi ${clase}` : 'pi'; s.textContent = a; x.append(s, b); return x; }
+// Si el motor se para, se avisa en vez de dejar la imagen congelada
+let ultimo = performance.now(); setInterval(() => { const ok = performance.now() - ultimo < 7000; if (ok === vivo) return; vivo = ok; on('corte', !ok); if (!ok) speechSynthesis?.cancel(); }, 1000);
 export const info = E.info;
-export const manejar = (d) => HACER[d.tipo]?.(d);
+export const manejar = (d) => { ultimo = performance.now(); try { HACER[d.tipo]?.(d); } catch (e) { console.error(e); } };
 new EventSource('/eventos').onmessage = (m) => manejar(JSON.parse(m.data));

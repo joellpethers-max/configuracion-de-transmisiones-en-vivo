@@ -10,23 +10,30 @@ export function leerRegalo(d) {
   return { usuario: nombre(d.user), monedas: (g.diamondCount ?? 0) * Math.max(1, d.repeatCount ?? 1) };
 }
 
-export function conectarTikTok(usuario, { apiKey, alComentar, alRegalar, alSeguir, alGustar }) {
+// Un aviso raro de TikTok no debe parar el juego
+const seguro = (f, registrar) => (d) => { try { f(d); } catch (e) { registrar(`[TikTok] aviso ignorado: ${e.message}`); } };
+
+export function conectarTikTok(usuario, { apiKey, registrar, alComentar, alRegalar, alSeguir, alGustar, alUnirse, alCambiar }) {
   let reintento = null;
-  const reintentar = () => { clearTimeout(reintento); reintento = setTimeout(conectar, 30_000); };
+  const reintentar = () => { clearTimeout(reintento); reintento = setTimeout(conectar, 20_000); };
   const conectar = async () => {
     // processInitialData:false evita volver a cobrar mensajes viejos al reconectar
-    const c = new TikTokLiveConnection(usuario, { ...(apiKey && { apiKey }), processInitialData: false });
-    c.on(WebcastEvent.CHAT, (d) => alComentar(nombre(d.user), d.content ?? d.comment ?? ''));
-    c.on(WebcastEvent.GIFT, (d) => { const r = leerRegalo(d); if (r?.usuario) alRegalar(r.usuario, r.monedas); });
-    c.on(WebcastEvent.FOLLOW, (d) => alSeguir(nombre(d.user)));
-    c.on(WebcastEvent.LIKE, (d) => alGustar(d.count ?? d.likeCount ?? 0));
-    c.on(ControlEvent.ERROR, (e) => console.error('[TikTok]', e?.info ?? e?.message ?? e));
-    c.on(ControlEvent.DISCONNECTED, () => { console.log('[TikTok] Desconectado; reintento en 30 s.'); reintentar(); });
+    let c;
+    try { c = new TikTokLiveConnection(usuario, { ...(apiKey && { apiKey }), processInitialData: false }); } catch (e) { registrar(`[TikTok] Revisa TIKTOK_USER en .env: ${e.message}`); return; }
+    const oir = (que, f) => c.on(que, seguro(f, registrar));
+    oir(WebcastEvent.CHAT, (d) => alComentar(nombre(d.user), d.content ?? d.comment ?? ''));
+    oir(WebcastEvent.GIFT, (d) => { const r = leerRegalo(d); if (r?.usuario) alRegalar(r.usuario, r.monedas); });
+    oir(WebcastEvent.FOLLOW, (d) => alSeguir(nombre(d.user)));
+    oir(WebcastEvent.LIKE, (d) => alGustar(d.count ?? d.likeCount ?? 0));
+    oir(WebcastEvent.MEMBER, (d) => alUnirse(nombre(d.user)));
+    c.on(ControlEvent.ERROR, (e) => registrar(`[TikTok] ${e?.info ?? ''} ${e?.exception?.message ?? e?.message ?? ''}`));
+    c.on(ControlEvent.DISCONNECTED, () => { registrar('[TikTok] Desconectado; reintento.'); alCambiar('esperando'); reintentar(); });
     try {
       await c.connect();
-      console.log(`[TikTok] Conectado al directo de @${usuario}`);
+      registrar(`[TikTok] Conectado al directo de @${usuario}`);
+      alCambiar('conectado');
     } catch (e) {
-      console.log(`[TikTok] Aún no puedo conectar (¿ya estás en directo?): ${e.message}. Reintento en 30 s.`);
+      registrar(`[TikTok] Aún no puedo conectar (¿ya estás en directo?): ${e.message}. Reintento en 20 s.`);
       reintentar();
     }
   };

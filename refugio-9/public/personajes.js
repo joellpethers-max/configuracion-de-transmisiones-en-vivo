@@ -4,9 +4,11 @@ import { RoundedBoxGeometry } from 'three/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/utils/BufferGeometryUtils.js';
 
 const mats = new Map(), geos = new Map();
+// Material barato para casi todo; el caro solo para metal y ojos brillantes
+export const crearMaterial = ({ roughness = .8, metalness = 0, ...o }) => (metalness || roughness < .3 ? new T.MeshStandardMaterial({ roughness, metalness, ...o }) : new T.MeshLambertMaterial(o));
 export function mat(color, o = {}) {
   const k = color + JSON.stringify(o);
-  if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ name: k, color, roughness: .62, ...o }));
+  if (!mats.has(k)) mats.set(k, crearMaterial({ name: k, color, ...o }));
   return mats.get(k);
 }
 const geo = (k, f) => { if (!geos.has(k)) geos.set(k, f()); return geos.get(k); };
@@ -18,14 +20,14 @@ export function malla(g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
 }
 // Une las piezas quietas de cada grupo en una sola malla: muchas menos llamadas a la gráfica.
 // Las que se mueven por su cuenta llevan userData.vivo.
-const pintado = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78 });
+const pintado = new T.MeshLambertMaterial({ vertexColors: true });
 const vivo = (m) => { m.userData.vivo = true; return m; };
 export function fundir(raiz) {
   const grupos = []; raiz.traverse((o) => { if (!o.isMesh) grupos.push(o); });
   for (const g of grupos) {
     const montones = new Map();
     for (const m of g.children) {
-      const q = m.material; if (!m.isMesh || m.userData.vivo || m.userData.fundido || m.children.length || !q.isMeshStandardMaterial || q.transparent || q.map || q.alphaTest) continue;
+      const q = m.material; if (!m.isMesh || m.userData.vivo || m.userData.fundido || m.children.length || !(q.isMeshStandardMaterial || q.isMeshLambertMaterial) || q.transparent || q.map || q.alphaTest) continue;
       const color = !q.metalness && !q.emissive.getHex() && q.side === T.FrontSide && mats.has(q.name), k = color ? pintado : q;
       if (!montones.has(k)) montones.set(k, []); montones.get(k).push(m);
     }
@@ -138,7 +140,7 @@ const EXTRAS = {
 
 export function crearVisitante(nombre, motivo = '') {
   const r = azar(nombre), al = (l) => l[Math.floor(r() * l.length)];
-  const piel = new T.MeshStandardMaterial({ color: al(['#ffd2ad', '#efb68a', '#c98a5b', '#8a5636', '#6b4029', '#f8c8a0']), roughness: .6 });
+  const piel = crearMaterial({ color: al(['#ffd2ad', '#efb68a', '#c98a5b', '#8a5636', '#6b4029', '#f8c8a0']), roughness: .6 });
   const tono = al(['#c8553d', '#3f7d8c', '#d99b2b', '#5a8a4a', '#7a5a9c', '#b8506f', '#4a5f8f', '#8a6a4a']);
   const que = oficio(motivo), ropa = mat({ medico: '#e9f1f4', chef: '#dfe4e8', guerra: '#6a7a52' }[que] ?? tono, { roughness: .85 }), lana = mat(al(['#f0e3c8', '#d23c4b', '#2f8f83', '#f2b632', '#35507a']), { roughness: 1 });
   const pelo = mat(al(['#241712', '#5c3218', '#d9a441', '#b8431f', '#d8d4cf', '#12131a', '#8a5a3a']), { roughness: .8 });
@@ -157,7 +159,7 @@ export function crearVisitante(nombre, motivo = '') {
 }
 
 export function crearSargento() {
-  const piel = new T.MeshStandardMaterial({ color: '#efb08a', roughness: .6 }), abrigo = mat('#2f6b62', { roughness: .9 }), oro = mat('#f0b93a', { metalness: .6, roughness: .3 }), cuero = mat('#5a3420'), pelusa = mat('#e8dcc6', { roughness: 1 });
+  const piel = crearMaterial({ color: '#efb08a', roughness: .6 }), abrigo = mat('#2f6b62', { roughness: .9 }), oro = mat('#f0b93a', { metalness: .6, roughness: .3 }), cuero = mat('#5a3420'), pelusa = mat('#e8dcc6', { roughness: 1 });
   const p = base({ piel, ropa: abrigo, pant: mat('#27323b'), bota: cuero, guante: pelusa, ancho: 1.28 });
   const bigote = mat('#b9b2ac', { roughness: .95 }), c = cara(p.cabeza, { piel, ceja: bigote, r: .125, sep: .2, boca: -.33, zb: .47 });
   for (const e of c.cejas) e.e.scale.setScalar(1.55);
