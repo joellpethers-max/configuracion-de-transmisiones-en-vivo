@@ -72,5 +72,6 @@ const HACER = {
   nuevaNoche(d) { limpiar(); fase = 'libre'; E.noche(); grande(`NOCHE ${d.noche}`, 'El refugio está vacío. ¿Quién llama a la puerta?', false, 3500); cta(); },
 };
 function ficha(a, b, clase) { const x = document.createElement('div'), s = document.createElement('small'); x.className = clase ? `pi ${clase}` : 'pi'; s.textContent = a; x.append(s, b); return x; }
+export const info = E.info;
 export const manejar = (d) => HACER[d.tipo]?.(d);
 new EventSource('/eventos').onmessage = (m) => manejar(JSON.parse(m.data));

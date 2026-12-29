@@ -1,25 +1,53 @@
 // Muñecos 3D animados. Origen en los pies; unos 2,1 de alto.
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/utils/BufferGeometryUtils.js';
 
 const mats = new Map(), geos = new Map();
 export function mat(color, o = {}) {
   const k = color + JSON.stringify(o);
-  if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ color, roughness: .62, ...o }));
+  if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ name: k, color, roughness: .62, ...o }));
   return mats.get(k);
 }
 const geo = (k, f) => { if (!geos.has(k)) geos.set(k, f()); return geos.get(k); };
 export function malla(g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
+  if (g === esfera() && Math.max(sx, sy, sz) < .1) g = geo('mini', () => new T.SphereGeometry(1, 12, 9)); // lo pequeño no necesita detalle
   const o = new T.Mesh(g, typeof m === 'string' ? mat(m) : m);
   o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.receiveShadow = true; o.castShadow = Math.max(sx, sy, sz) > .1;
   return o;
 }
-export const esfera = () => geo('e', () => new T.SphereGeometry(1, 32, 22));
-const media = (a) => geo('m' + a, () => new T.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, a));
-export const caja = (w, h, d, r = .06) => geo(`c${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 4, r));
-export const capsula = (r, l) => geo(`p${r},${l}`, () => new T.CapsuleGeometry(r, l, 8, 18));
+// Une las piezas quietas de cada grupo en una sola malla: muchas menos llamadas a la gráfica.
+// Las que se mueven por su cuenta llevan userData.vivo.
+const pintado = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78 });
+const vivo = (m) => { m.userData.vivo = true; return m; };
+export function fundir(raiz) {
+  const grupos = []; raiz.traverse((o) => { if (!o.isMesh) grupos.push(o); });
+  for (const g of grupos) {
+    const montones = new Map();
+    for (const m of g.children) {
+      const q = m.material; if (!m.isMesh || m.userData.vivo || m.userData.fundido || m.children.length || !q.isMeshStandardMaterial || q.transparent || q.map || q.alphaTest) continue;
+      const color = !q.metalness && !q.emissive.getHex() && q.side === T.FrontSide && mats.has(q.name), k = color ? pintado : q;
+      if (!montones.has(k)) montones.set(k, []); montones.get(k).push(m);
+    }
+    for (const [q, lista] of montones) {
+      if (lista.length < 2 && q !== pintado) continue;
+      const u = mergeGeometries(lista.map((m) => {
+        m.updateMatrix(); const x = m.geometry.clone().applyMatrix4(m.matrix), n = x.attributes.position.count;
+        if (!x.index) x.setIndex([...Array(n).keys()]);
+        if (q === pintado) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.material.color.toArray(c, i * 3); x.setAttribute('color', new T.BufferAttribute(c, 3)); }
+        return x;
+      }));
+      const f = new T.Mesh(u, q); f.receiveShadow = true; f.castShadow = lista.some((m) => m.castShadow); f.userData.fundido = true; g.remove(...lista); g.add(f);
+    }
+  }
+}
+export const soltar = (raiz) => raiz.traverse((o) => { if (o.userData.fundido) o.geometry.dispose(); });
+export const esfera = () => geo('e', () => new T.SphereGeometry(1, 24, 16));
+const media = (a) => geo('m' + a, () => new T.SphereGeometry(1, 26, 12, 0, Math.PI * 2, 0, a));
+export const caja = (w, h, d, r = .06) => geo(`c${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, r > .2 ? 6 : 2, r));
+export const capsula = (r, l) => geo(`p${r},${l}`, () => new T.CapsuleGeometry(r, l, 6, 14));
 export const cilindro = (a, b, h, n = 28) => geo(`l${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n));
-export const toro = (r, t, arco = Math.PI * 2) => geo(`t${r},${t},${arco}`, () => new T.TorusGeometry(r, t, 14, 36, arco));
+export const toro = (r, t, arco = Math.PI * 2) => geo(`t${r},${t},${arco}`, () => new T.TorusGeometry(r, t, 8, 28, arco));
 const girada = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const NEGRO = '#1a1418', { sin, abs, PI } = Math;
 const mezcla = (a, b, t) => a + (b - a) * t;
@@ -41,9 +69,9 @@ function cara(cabeza, { piel, ceja, sep = .19, y = .05, z = .46, r = .135, boca 
     mira.add(malla(esfera(), mat(NEGRO, { roughness: .08 }), 0, 0, r * .36, r * .52, r * .62, r * .2), malla(esfera(), mat('#ffffff', { emissive: '#ffffff' }), r * .18, r * .26, r * .54, r * .17, r * .17, r * .07));
     const parp = malla(media(PI / 2), piel, 0, 0, -.004, r * 1.1, r * 1.3, r * .74); parp.rotation.x = -1.2;
     const bajo = malla(media(PI / 2), piel, 0, 0, -.004, r * 1.1, r * 1.3, r * .74); bajo.rotation.x = PI + .95;
-    g.add(blanco, mira, parp, bajo); g.traverse((m) => { m.castShadow = false; }); cabeza.add(g);
+    g.add(blanco, mira, vivo(parp), vivo(bajo)); g.traverse((m) => { m.castShadow = false; }); cabeza.add(g);
     c.ojos.push({ g, mira, parp, bajo, s });
-    const e = malla(capsula(.03, .15), ceja, s * sep, y + r * 1.72, z + .03); e.castShadow = false; cabeza.add(e); c.cejas.push({ e, s, y: y + r * 1.72 });
+    const e = malla(capsula(.03, .15), ceja, s * sep, y + r * 1.72, z + .03); e.castShadow = false; cabeza.add(vivo(e)); c.cejas.push({ e, s, y: y + r * 1.72 });
   }
   c.boca = new T.Group(); c.boca.position.set(0, boca, zb); cabeza.add(c.boca);
   c.linea = girada(malla(toro(.12, .02, PI), mat('#4a1c22')), 0, 0, PI);
@@ -53,7 +81,7 @@ function cara(cabeza, { piel, ceja, sep = .19, y = .05, z = .46, r = .135, boca 
   c.colmillo = new T.Group(); c.colmillo.add(malla(esfera(), mat('#14070c'), 0, 0, -.02, .36, .15, .07));
   for (let i = -4; i <= 4; i++) for (const k of [-1, 1]) c.colmillo.add(malla(geo('diente', () => new T.ConeGeometry(.036, .1, 5)), mat('#fffbe8', { emissive: '#55553a' }), i * .068, k * (.085 - abs(i) * .014), .035 - abs(i) * .01));
   for (const m of c.colmillo.children.slice(1)) if (m.position.y > 0) m.rotation.z = PI;
-  c.boca.add(c.linea, c.triste, c.abierta, c.colmillo); c.boca.traverse((m) => { m.castShadow = false; });
+  c.boca.add(vivo(c.linea), vivo(c.triste), c.abierta, c.colmillo); c.boca.traverse((m) => { m.castShadow = false; });
   return c;
 }
 function brazo(cuerpo, s, manga, piel, guante, x = .37, y = .37) {
@@ -124,6 +152,7 @@ export function crearVisitante(nombre, motivo = '') {
   p.cuerpo.add(girada(malla(toro(.25, .1), lana, 0, .54, 0), PI / 2), girada(malla(caja(.15, .42, .08, .04), lana, .15, .32, .33), -.12, 0, .1));
   for (const y of [.02, .18]) p.cuerpo.add(malla(esfera(), mat('#2a2220'), 0, y, .31, .035));
   EXTRAS[que](p.cabeza, p.cuerpo, r, ropa, lana);
+  fundir(p.g);
   return Object.assign(p, { ...c, piel, pielBase: piel.color.clone(), fase: r() * 9, voz: .75 + r() * .7, animo: 'normal', modo: 'quieto', x: {} });
 }
 
@@ -142,6 +171,7 @@ export function crearSargento() {
   p.cuerpo.add(malla(geo('estrella', () => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * PI / 5 + PI / 2, d = i % 2 ? .05 : .11; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, sin(a) * d); } return new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: false }); }), oro, -.28, .3, .33));
   // Sello en la mano derecha
   const sello = new T.Group(); sello.position.set(0, -.36, .06); sello.add(malla(cilindro(.035, .05, .16), cuero, 0, 0, 0), malla(caja(.2, .07, .15, .02), '#c8372f', 0, -.11, 0)); p.brazos[1].c.add(sello);
+  fundir(p.g);
   return Object.assign(p, { ...c, piel, pielBase: piel.color.clone(), fase: 2, animo: 'serio', modo: 'sargento', sargento: true, x: {} });
 }
 
@@ -150,10 +180,10 @@ export function crearChispa() {
   g.add(cuerpo); cuerpo.add(malla(esfera(), pelo, 0, .2, 0, .19, .23, .19), malla(esfera(), claro, 0, .19, .08, .13, .17, .13), girada(malla(toro(.13, .03), '#d23c4b', 0, .37, .03), PI / 2)); cabeza.position.set(0, .54, .05); cuerpo.add(cabeza);
   cabeza.add(malla(caja(.46, .4, .4, .17), pelo), malla(esfera(), claro, 0, -.07, .2, .13, .1, .12), malla(esfera(), NEGRO, 0, -.01, .31, .045, .035, .03), malla(esfera(), osc, .12, .07, .17, .1, .11, .06));
   for (const s of [-1, 1]) cuerpo.add(malla(capsula(.05, .13), claro, s * .09, .08, .14), malla(esfera(), pelo, s * .16, .06, -.02, .09, .07, .13));
-  const ojos = [-1, 1].map((s) => { const o = malla(esfera(), mat(NEGRO, { roughness: .1 }), s * .11, .06, .2, .042, .052, .025); o.add(malla(esfera(), mat('#ffffff', { emissive: '#ffffff' }), .3, .35, .8, .3)); cabeza.add(o); return o; });
+  const ojos = [-1, 1].map((s) => { const o = malla(esfera(), mat(NEGRO, { roughness: .1 }), s * .11, .06, .2, .042, .052, .025); o.add(malla(esfera(), mat('#ffffff', { emissive: '#ffffff' }), .3, .35, .8, .3)); cabeza.add(vivo(o)); return o; });
   const orejas = [-1, 1].map((s) => { const o = new T.Group(); o.position.set(s * .18, .17, 0); o.add(malla(esfera(), osc, s * .04, .06, 0, .075, .15, .05)); cabeza.add(o); return o; });
-  const lengua = malla(esfera(), '#ff7a86', 0, -.17, .28, .045, .07, .02); cabeza.add(lengua);
-  const cola = new T.Group(); cola.position.set(0, .15, -.17); cola.add(girada(malla(capsula(.045, .16), pelo, 0, .1, -.05), -.4)); cuerpo.add(cola);
+  const lengua = malla(esfera(), '#ff7a86', 0, -.17, .28, .045, .07, .02); cabeza.add(vivo(lengua));
+  const cola = new T.Group(); cola.position.set(0, .15, -.17); cola.add(girada(malla(capsula(.045, .16), pelo, 0, .1, -.05), -.4)); cuerpo.add(cola); fundir(g);
   return { g, cuerpo, cabeza, ojos, orejas, cola, lengua, modo: 'normal' };
 }
 export function animarChispa(p, t) {
@@ -168,7 +198,7 @@ export function animarChispa(p, t) {
 export function crearCriatura(i) { // vecinos del bosque: solo asoman ojos y sonrisa
   const g = new T.Group(), piel = mat(['#31505a', '#3d4b6b', '#4a3f63'][i % 3], { roughness: .9 });
   g.add(malla(esfera(), piel, 0, 0, 0, .5, .58, .42)); for (const s of [-1, 1]) { g.add(girada(malla(geo('cuerno', () => new T.ConeGeometry(.12, .5, 8)), piel, s * .3, .6, 0), 0, 0, -s * .35)); g.add(malla(esfera(), mat('#eaffb0', { emissive: '#d8ff6a', emissiveIntensity: 2.2 }), s * .18, .08, .37, .1, .13, .06), malla(esfera(), NEGRO, s * .18, .08, .43, .03, .08, .02)); }
-  const b = malla(toro(.2, .025, PI), mat('#eaffb0', { emissive: '#d8ff6a', emissiveIntensity: 1.4 }), 0, -.14, .39); b.rotation.z = PI; g.add(b); return g;
+  const b = malla(toro(.2, .025, PI), mat('#eaffb0', { emissive: '#d8ff6a', emissiveIntensity: 1.4 }), 0, -.14, .39); b.rotation.z = PI; g.add(b); fundir(g); return g;
 }
 
 // ---- Animación. p.modo = cuerpo, p.animo = cara, p.habla = boca ----
