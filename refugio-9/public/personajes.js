@@ -4,8 +4,8 @@ import { RoundedBoxGeometry } from 'three/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/utils/BufferGeometryUtils.js';
 
 const mats = new Map(), geos = new Map();
-// Material barato para casi todo; el caro solo para metal y ojos brillantes
-export const crearMaterial = ({ roughness = .8, metalness = 0, ...o }) => (metalness || roughness < .3 ? new T.MeshStandardMaterial({ roughness, metalness, ...o }) : new T.MeshLambertMaterial(o));
+// Material barato para todo: el juego comparte la gráfica con LIVE Studio
+export const crearMaterial = ({ roughness, metalness, ...o }) => new T.MeshLambertMaterial(o);
 export function mat(color, o = {}) {
   const k = color + JSON.stringify(o);
   if (!mats.has(k)) mats.set(k, crearMaterial({ name: k, color, ...o }));
@@ -15,7 +15,7 @@ const geo = (k, f) => { if (!geos.has(k)) geos.set(k, f()); return geos.get(k); 
 export function malla(g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
   if (g === esfera() && Math.max(sx, sy, sz) < .1) g = geo('mini', () => new T.SphereGeometry(1, 12, 9)); // lo pequeño no necesita detalle
   const o = new T.Mesh(g, typeof m === 'string' ? mat(m) : m);
-  o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.receiveShadow = true; o.castShadow = Math.max(sx, sy, sz) > .1;
+  o.position.set(x, y, z); o.scale.set(sx, sy, sz); 
   return o;
 }
 // Une las piezas quietas de cada grupo en una sola malla: muchas menos llamadas a la gráfica.
@@ -27,8 +27,8 @@ export function fundir(raiz) {
   for (const g of grupos) {
     const montones = new Map();
     for (const m of g.children) {
-      const q = m.material; if (!m.isMesh || m.userData.vivo || m.userData.fundido || m.children.length || !(q.isMeshStandardMaterial || q.isMeshLambertMaterial) || q.transparent || q.map || q.alphaTest) continue;
-      const color = !q.metalness && !q.emissive.getHex() && q.side === T.FrontSide && mats.has(q.name), k = color ? pintado : q;
+      const q = m.material; if (!m.isMesh || m.userData.vivo || m.userData.fundido || m.children.length || !q.isMeshLambertMaterial || q.transparent || q.map || q.alphaTest) continue;
+      const color = !q.emissive.getHex() && q.side === T.FrontSide && mats.has(q.name), k = color ? pintado : q;
       if (!montones.has(k)) montones.set(k, []); montones.get(k).push(m);
     }
     for (const [q, lista] of montones) {
@@ -39,17 +39,17 @@ export function fundir(raiz) {
         if (q === pintado) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.material.color.toArray(c, i * 3); x.setAttribute('color', new T.BufferAttribute(c, 3)); }
         return x;
       }));
-      const f = new T.Mesh(u, q); f.receiveShadow = true; f.castShadow = lista.some((m) => m.castShadow); f.userData.fundido = true; g.remove(...lista); g.add(f);
+      const f = new T.Mesh(u, q); f.userData.fundido = true; g.remove(...lista); g.add(f);
     }
   }
 }
 export const soltar = (raiz) => raiz.traverse((o) => { if (o.userData.fundido) o.geometry.dispose(); });
-export const esfera = () => geo('e', () => new T.SphereGeometry(1, 24, 16));
-const media = (a) => geo('m' + a, () => new T.SphereGeometry(1, 26, 12, 0, Math.PI * 2, 0, a));
-export const caja = (w, h, d, r = .06) => geo(`c${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, r > .2 ? 6 : 2, r));
-export const capsula = (r, l) => geo(`p${r},${l}`, () => new T.CapsuleGeometry(r, l, 6, 14));
-export const cilindro = (a, b, h, n = 28) => geo(`l${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n));
-export const toro = (r, t, arco = Math.PI * 2) => geo(`t${r},${t},${arco}`, () => new T.TorusGeometry(r, t, 8, 28, arco));
+export const esfera = () => geo('e', () => new T.SphereGeometry(1, 18, 12));
+const media = (a) => geo('m' + a, () => new T.SphereGeometry(1, 20, 9, 0, Math.PI * 2, 0, a));
+export const caja = (w, h, d, r = .06) => geo(`c${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, r > .2 ? 4 : 1, r));
+export const capsula = (r, l) => geo(`p${r},${l}`, () => new T.CapsuleGeometry(r, l, 4, 12));
+export const cilindro = (a, b, h, n = 20) => geo(`l${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n));
+export const toro = (r, t, arco = Math.PI * 2) => geo(`t${r},${t},${arco}`, () => new T.TorusGeometry(r, t, 6, 22, arco));
 const girada = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const NEGRO = '#1a1418', { sin, abs, PI } = Math;
 const mezcla = (a, b, t) => a + (b - a) * t;
@@ -63,7 +63,7 @@ export function azar(nombre) {
 
 // ---- Cara: ojos grandes con párpados, cejas y boca con varias formas ----
 function cara(cabeza, { piel, ceja, sep = .19, y = .05, z = .46, r = .135, boca = -.24, zb = .485 }) {
-  const c = { ojos: [], cejas: [], brillo: new T.MeshStandardMaterial({ color: '#ffffff', roughness: .15 }) };
+  const c = { ojos: [], cejas: [], brillo: new T.MeshLambertMaterial({ color: '#ffffff' }) };
   for (const s of [-1, 1]) {
     const g = new T.Group(); g.position.set(s * sep, y, z); g.rotation.y = s * .22;
     const blanco = malla(esfera(), c.brillo, 0, 0, 0, r, r * 1.18, r * .5);
@@ -71,9 +71,9 @@ function cara(cabeza, { piel, ceja, sep = .19, y = .05, z = .46, r = .135, boca 
     mira.add(malla(esfera(), mat(NEGRO, { roughness: .08 }), 0, 0, r * .36, r * .52, r * .62, r * .2), malla(esfera(), mat('#ffffff', { emissive: '#ffffff' }), r * .18, r * .26, r * .54, r * .17, r * .17, r * .07));
     const parp = malla(media(PI / 2), piel, 0, 0, -.004, r * 1.1, r * 1.3, r * .74); parp.rotation.x = -1.2;
     const bajo = malla(media(PI / 2), piel, 0, 0, -.004, r * 1.1, r * 1.3, r * .74); bajo.rotation.x = PI + .95;
-    g.add(blanco, mira, vivo(parp), vivo(bajo)); g.traverse((m) => { m.castShadow = false; }); cabeza.add(g);
+    g.add(blanco, mira, vivo(parp), vivo(bajo)); cabeza.add(g);
     c.ojos.push({ g, mira, parp, bajo, s });
-    const e = malla(capsula(.03, .15), ceja, s * sep, y + r * 1.72, z + .03); e.castShadow = false; cabeza.add(vivo(e)); c.cejas.push({ e, s, y: y + r * 1.72 });
+    const e = malla(capsula(.03, .15), ceja, s * sep, y + r * 1.72, z + .03); cabeza.add(vivo(e)); c.cejas.push({ e, s, y: y + r * 1.72 });
   }
   c.boca = new T.Group(); c.boca.position.set(0, boca, zb); cabeza.add(c.boca);
   c.linea = girada(malla(toro(.12, .02, PI), mat('#4a1c22')), 0, 0, PI);
@@ -83,7 +83,7 @@ function cara(cabeza, { piel, ceja, sep = .19, y = .05, z = .46, r = .135, boca 
   c.colmillo = new T.Group(); c.colmillo.add(malla(esfera(), mat('#14070c'), 0, 0, -.02, .36, .15, .07));
   for (let i = -4; i <= 4; i++) for (const k of [-1, 1]) c.colmillo.add(malla(geo('diente', () => new T.ConeGeometry(.036, .1, 5)), mat('#fffbe8', { emissive: '#55553a' }), i * .068, k * (.085 - abs(i) * .014), .035 - abs(i) * .01));
   for (const m of c.colmillo.children.slice(1)) if (m.position.y > 0) m.rotation.z = PI;
-  c.boca.add(vivo(c.linea), vivo(c.triste), c.abierta, c.colmillo); c.boca.traverse((m) => { m.castShadow = false; });
+  c.boca.add(vivo(c.linea), vivo(c.triste), c.abierta, c.colmillo);
   return c;
 }
 function brazo(cuerpo, s, manga, piel, guante, x = .37, y = .37) {

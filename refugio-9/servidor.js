@@ -4,8 +4,8 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { createInterface } from 'node:readline';
 import { setTimeout as pausa } from 'node:timers/promises';
 import { Juego } from './juego.js';
-import { crearSargento } from './sargento.js';
-import { CIERRE, elegir, invitar, nombres, respuestaVecino } from './contenido.js';
+import { pensar, llamar, charlar } from './cerebro.js';
+import { CIERRE, elegir, nombres } from './contenido.js';
 
 const ruta = (f) => new URL(f, import.meta.url);
 try { process.loadEnvFile(ruta('.env')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -24,11 +24,10 @@ const PARTIDA = ruta('progreso.json');
 let guardado = {};
 if (!demo) try {
   guardado = JSON.parse(readFileSync(PARTIDA, 'utf8'));
-  if (!(Date.now() - guardado.cuando < 20 * 60_000)) guardado = { noche: guardado.noche, record: guardado.record }; // tras un corte breve sigue la misma noche
+  if (!(Date.now() - guardado.cuando < 20 * 60_000)) guardado = { invierno: guardado.invierno, record: guardado.record }; // tras un corte breve sigue el mismo invierno
 } catch { /* primera vez */ }
 const juego = new Juego(config, guardado);
 const guardar = () => { if (!demo) try { writeFileSync(PARTIDA, JSON.stringify({ ...juego.guardar(), cuando: Date.now() })); } catch (e) { registrar(`[partida] ${e.message}`); } };
-const sargento = crearSargento(process.env.MODELO || 'claude-opus-5-6', config.notaMinima, registrar);
 const ritmo = demo ? Number(process.env.RITMO) || 1 : 1; // solo para pruebas aceleradas
 const esperar = (ms) => pausa(ms / ritmo);
 
@@ -75,8 +74,7 @@ const servidor = http.createServer((req, res) => {
   try { const datos = readFileSync(ruta(a[0])); res.writeHead(200, { 'Content-Type': a[1], 'Cache-Control': 'no-cache' }).end(datos); } catch { res.writeHead(404).end(); }
 }).listen(puerto, '127.0.0.1', () => {
   console.log(`Pantalla del juego: ${url}`);
-  console.log(`Sargento Morsa: ${sargento.usaIA ? 'Claude' : 'frases incluidas (sin ANTHROPIC_API_KEY)'}`);
-  console.log('Para echar a alguien: escribe  bloquear usuario  y pulsa Enter.\nNo cierres esta ventana: es el motor del juego. Los avisos quedan en registro.txt');
+  console.log('Para echar a alguien: escribe  bloquear nombre  y pulsa Enter.\nNo cierres esta ventana: es el motor del juego. Los avisos quedan en registro.txt');
   if (process.env.ABRIR && process.platform === 'win32') abrirVentana(url);
 });
 
@@ -90,7 +88,7 @@ let chat = demo ? 'demo' : 'esperando';
 setInterval(() => enviar('latido', { chat }), 2000);
 
 createInterface({ input: process.stdin }).on('line', (l) => {
-  const quien = l.match(/^\s*bloquear\s+@?(\S+)/i)?.[1];
+  const quien = l.match(/^\s*bloquear\s+@?(.+?)\s*$/i)?.[1];
   if (!quien) return;
   juego.bloquear(quien);
   estado();
@@ -106,17 +104,19 @@ const pronto = () => { aviso ??= setTimeout(() => {
   if (juego.apagon) enviar('apagonVa', juego.apagon);
 }, 250); };
 let contesto = null; // corta la espera cuando la persona responde
+let charla = null, ultimoHumano = 0, ultimoTurno = Date.now(), ultimaLlamada = 0;
 const oyentes = {
   alComentar(u, t) {
     const r = u && juego.comentar(u, t);
     if (!r) return;
+    ultimoHumano = Date.now();
     if (r.tipo === 'respuesta') { enviar('respuesta', { texto: r.texto }); contesto?.(); return; }
     if (r.tipo === 'opinion') return enviar('opinion', r);
     if (r.tipo === 'cola') novedades.push(r.puesto === 1 ? `📣 ${u}, vas en seguida` : `📋 ${u} está en la fila: nº ${r.puesto}`);
-    if (r.tipo === 'dentro') novedades.push(`🏠 ${u} saluda desde dentro`);
+    if (r.tipo === 'dentro') { charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
     pronto();
   },
-  alRegalar(u, m) { const r = u && juego.regalo(u, m); if (!r) return; enviar('regalo', { usuario: u, texto: r.texto }); pronto(); },
+  alRegalar(u, m) { const r = u && juego.regalo(u, m); if (!r) return; ultimoHumano = Date.now(); enviar('regalo', { usuario: u, texto: r.texto }); pronto(); },
   alSeguir(u) { if (u) { juego.seguir(u); pronto(); } },
   alGustar(n) { juego.gustar(n); if (juego.apagon) pronto(); },
   alUnirse(u) { if (u && juego.unirse(u)) { novedades.push(`👋 ${u} llegó. ¿Qué sabes hacer?`); pronto(); } },
@@ -128,57 +128,41 @@ else (await import('./tiktok.js')).conectarTikTok(usuario, { apiKey: process.env
 // ---------- Director: marca el ritmo del espectáculo ----------
 // En voz alta un nombre como «ana_2207» se dice «ana»
 const deViva = (n) => n.replace(/[^\p{L}\s]+/gu, ' ').trim() || 'forastero';
-const lectura = (t) => 650 + t.split(/\s+/).length * 270;
-async function decir(quien, t, rapido) {
-  const texto = juego.permitido(t) ? t : quien === 'sargento' ? 'Mejor sigamos. ¿Qué sabe hacer?' : 'Tengo mucho frío, sargento.';
-  enviar('dice', { quien, texto, ms: lectura(texto) });
-  await esperar(rapido ? Math.min(rapido, lectura(texto)) : lectura(texto));
+const lectura = (t) => 600 + t.split(/\s+/).length * 250;
+async function decir(quien, t, tope = 9000) {
+  const texto = juego.permitido(t) ? t : quien === 'sargento' ? 'Mejor sigamos.' : 'Tengo mucho frío, sargento.', ms = Math.min(tope, lectura(texto));
+  enviar('dice', { quien, texto, ms });
+  await esperar(ms);
 }
-// La pregunta de quien va primero en la fila se prepara antes de que llegue: así la IA no hace esperar
-const listas = new WeakMap();
-const situacion = () => ({ puestos_que_faltan: juego.faltan(), tripulacion: juego.residentes.slice(-5).map((p) => p.usuario) });
-const preparar = (p) => {
-  if (!p) return null;
-  const previa = listas.get(p);
-  if (previa?.motivo === p.motivo) return previa.hecho;
-  const hecho = sargento.entrevistar({ ...p, intento: p.intento ?? (juego.intentos.get(p.usuario) ?? 0) + 1 }, situacion());
-  listas.set(p, { motivo: p.motivo, hecho });
-  return hecho;
-};
 
-async function turno(persona) {
-  const { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento } = persona;
-  const pregunta = preparar(persona);
-  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento } });
+async function turno(p) {
+  const { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento, bonus } = p;
+  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, vecino, intento, bonus } });
   estado();
-  await esperar(1500);
-  await decir('visitante', motivo);
-  persona.pregunta = (await pregunta).sargento;
-  // Mientras el sargento pregunta ya se puede contestar
-  if (!vecino) { juego.escuchar(); enviar('escucha', { segundos: 0 }); }
-  await decir('sargento', persona.pregunta);
-  if (vecino) await decir('visitante', respuestaVecino(persona));
-  else {
-    const segundos = juego.cola.length > 3 ? config.segundosRespuestaConFila : config.segundosRespuesta;
-    if (!persona.respuesta) {
+  await esperar(1000);
+  await decir('visitante', motivo, 3200);
+  let v = pensar(juego.caso());
+  if (v.accion === 'duda') {
+    // Mientras el sargento pregunta ya se puede contestar
+    juego.escuchar(); enviar('escucha', { segundos: 0 });
+    await decir('sargento', v.frase);
+    if (!p.respuesta) {
+      const segundos = juego.cola.length > 3 ? config.segundosRespuestaConFila : config.segundosRespuesta;
       enviar('escucha', { segundos: segundos / ritmo });
       await Promise.race([esperar(segundos * 1000), new Promise((ok) => { contesto = ok; })]);
       contesto = null;
     }
-    if (persona.respuesta) { await esperar(900); await decir('visitante', persona.respuesta); }
+    if (p.respuesta) { await esperar(500); await decir('visitante', p.respuesta, 3000); }
+    v = pensar(juego.caso(true));
   }
-  const expediente = juego.expediente();
-  if (sargento.usaIA) preparar(juego.cola[0]);
-  enviar('juicio');
-  const [v] = await Promise.all([sargento.decidir(persona, expediente), esperar(1100)]);
-  enviar('nota', { utilidad: v.utilidad, minima: config.notaMinima });
-  await esperar(1500);
-  const entra = juego.resolver(v);
-  await decir('sargento', entra === v.entra ? v.sargento : 'Me sirve, pero ya no cabe nadie más. Vuelva luego.');
-  enviar('resultado', { entra, usuario: nombre, oficio: entra ? v.oficio : null, faltan: nombres(juego.faltan().slice(0, 2)) });
-  guardar();
-  await esperar(entra ? 2700 : 3000);
-  estado();
+  juego.decidido = true;
+  enviar('nota', { utilidad: v.nota, minima: config.notaMinima, bonus: p.bonus ?? 0 });
+  await esperar(1300);
+  const { dentro, lleno } = juego.resolver(v);
+  await decir('sargento', lleno && v.accion === 'entra' ? 'Me sirve, pero no queda ni una litera. Vuelva luego.' : v.frase, 5500);
+  enviar('resultado', { entra: dentro, usuario: nombre, oficio: dentro ? v.oficio : null, faltan: nombres(juego.faltan().slice(0, 2)) });
+  guardar(); estado();
+  await esperar(dentro ? 2500 : 2700);
 }
 
 async function apagon() {
@@ -212,29 +196,40 @@ async function recuento() {
   await esperar(500);
 }
 
-// Sin nadie en la fila, el sargento llama por su nombre a quien acaba de llegar
-async function animarChat() {
-  const quien = juego.llegados.pop();
-  enviar('llama', { usuario: quien ?? null });
-  await decir('sargento', invitar(juego.faltan(), quien && deViva(quien)));
-  for (let i = 0; i < config.segundosSinNadie * 4 && !juego.cola.length; i++) await esperar(250);
+// Sin nadie en la fila: contesta a quien ya está dentro, llama a quien acaba de llegar y, muy de vez en cuando, aparece un vecino simulado
+async function esperaChat() {
+  const pasa = (desde, segundos) => Date.now() - desde > segundos * 1000 / ritmo;
+  if (charla) {
+    const { u, texto } = charla; charla = null;
+    enviar('llama');
+    return decir('sargento', `${deViva(u)}: ${charlar(texto, juego.situacion())}`);
+  }
+  if (pasa(Math.max(ultimoTurno, ultimoHumano), config.segundosHastaVecino)) { await turno(juego.siguiente(true)); ultimoTurno = Date.now(); return true; }
+  if (pasa(ultimaLlamada, juego.llegados.length ? 7 : config.segundosEntreLlamadas)) {
+    const quien = juego.llegados.pop(); ultimaLlamada = Date.now();
+    enviar('llama');
+    return decir('sargento', llamar({ faltan: juego.faltan(), nombre: quien && deViva(quien), quedan: config.dias - juego.turno }));
+  }
+  await esperar(200);
 }
 
 async function jugada() {
-  if (!juego.cola.length) await animarChat();
-  await turno(juego.siguiente(true));
+  if (juego.cola.length) { await turno(juego.siguiente()); ultimoTurno = Date.now(); }
+  else if (await esperaChat() !== true) return;
+  // El recuento y el apagón son para jugarlos: sin nadie escribiendo no salen
+  if (Date.now() - ultimoHumano > 120_000 / ritmo || juego.acabo()) return;
   if (juego.tocaApagon()) await apagon();
   if (juego.tocaRecuento()) await recuento();
 }
 for (;;) {
   try {
-    if (!juego.amanece()) { await jugada(); continue; }
-    const fin = juego.amanecer();
-    enviar('amanecer', fin);
-    await esperar(10_000);
-    juego.nuevaNoche(); guardar();
-    enviar('nuevaNoche', { noche: juego.noche });
+    if (!juego.acabo()) { await jugada(); continue; }
+    enviar('final', juego.terminar());
+    await esperar(11_000);
+    juego.nuevoInvierno(); guardar();
+    enviar('nuevoInvierno', { invierno: juego.invierno });
     estado();
+    await esperar(2500);
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
     juego.ventana = juego.acusaciones = juego.apagon = null; juego.escucha = false;

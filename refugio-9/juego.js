@@ -1,5 +1,6 @@
-// Reglas: fila, entrevistas, tripulación, recuentos y noches. No sabe nada de TikTok, de la IA ni de la pantalla.
+// Reglas: fila, entrevistas, tripulación, reservas, recuentos y los 30 días. No sabe nada de TikTok ni de la pantalla.
 import { OFICIOS, DETALLES, VECINOS, elegir, mezclar } from './contenido.js';
+import { analizar } from './cerebro.js';
 
 const normalizar = (t) =>
   t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -18,20 +19,21 @@ export class Juego {
     this.ojos = new Map(g.ojos ?? []); // aciertos por espectador
     this.intentos = new Map();
     this.llegados = []; // acaban de unirse al directo
-    this.noche = g.noche ?? 1;
-    this.record = g.record ?? 0;
+    this.memoria = new Map(); // lo que cada quien dijo la última vez
+    this.invierno = g.invierno ?? 1;
+    this.record = g.record ?? 0; // más supervivientes en un invierno
     this.numero = g.numero ?? 1;
     this.likesRecientes = 0;
     this.ultimos = [];
     this.ventana = null; // persona ante el sargento
     this.escucha = false;
-    this.nuevaNoche();
-    if (g.residentes) { this.residentes = g.residentes; this.turno = g.turno; this.fuera = g.fuera; }
+    this.nuevoInvierno();
+    if (g.residentes && g.reservas > 0) { this.residentes = g.residentes; this.turno = g.turno; this.fuera = g.fuera; this.reservas = g.reservas; }
   }
-  guardar() { return { noche: this.noche, record: this.record, numero: this.numero, turno: this.turno, fuera: this.fuera, residentes: this.residentes, ojos: [...this.ojos].sort((a, b) => b[1] - a[1]).slice(0, 50) }; }
+  guardar() { return { invierno: this.invierno, record: this.record, numero: this.numero, turno: this.turno, fuera: this.fuera, reservas: this.reservas, residentes: this.residentes, ojos: [...this.ojos].sort((a, b) => b[1] - a[1]).slice(0, 50) }; }
 
-  nuevaNoche() { this.turno = 0; this.residentes = []; this.fuera = 0; this.intrusos = 0; this.bolsa = []; this.escudos = new Set(); }
-  get meta() { return Math.min(Object.keys(OFICIOS).length, this.config.puestosParaGanar + this.noche - 1); }
+  nuevoInvierno() { this.turno = 0; this.reservas = this.config.reservasIniciales; this.residentes = []; this.fuera = 0; this.intrusos = 0; this.bolsa = []; this.escudos = new Set(); }
+  get dia() { return Math.min(this.config.dias, this.turno + 1); }
   puestos() { return Object.keys(OFICIOS).map((o) => ({ oficio: o, icono: OFICIOS[o].icono, nombre: OFICIOS[o].nombre, quien: this.residentes.find((p) => p.oficio === o)?.usuario ?? null })); }
   faltan() { return this.puestos().filter((p) => !p.quien).map((p) => p.oficio); }
 
@@ -65,28 +67,35 @@ export class Juego {
       const a = this.#acusado(texto);
       if (a) { this.acusaciones.set(usuario, a); return { tipo: 'acusa', acusado: a }; }
     }
+    const n = normalizar(texto), a = analizar(texto);
     if (this.ventana?.usuario === usuario) {
-      if (!this.escucha) return null;
+      if (this.decidido) return null;
+      if (!this.escucha) { this.ventana.motivo = `${this.ventana.motivo} ${texto}`.slice(0, 160); return null; } // siguió escribiendo antes de la pregunta
       this.ventana.respuesta = `${this.ventana.respuesta ?? ''} ${texto}`.trim().slice(0, 160);
       return { tipo: 'respuesta', texto: this.ventana.respuesta };
     }
-    const n = normalizar(texto);
-    if (this.ventana && this.escucha && (SI.test(n) || NO.test(n))) {
-      this.opiniones.set(usuario, { bien: SI.test(n), texto });
-      return { tipo: 'opinion', ...this.balance() };
+    if (SI.test(n) || NO.test(n)) {
+      if (this.ventana && this.escucha) { this.opiniones.set(usuario, SI.test(n)); return { tipo: 'opinion', ...this.balance() }; }
+      if (!a.oficio && !a.cosas.length && !a.excusa && !a.entrar) return null;
     }
-    if (this.residentes.some((p) => p.usuario === usuario)) return { tipo: 'dentro' };
+    if (this.residentes.some((p) => p.usuario === usuario)) return { tipo: 'dentro', texto };
+    const util = a.oficio || a.cosas.length || a.excusa, algo = util || a.entrar || a.saludo || a.pregunta || a.pena || a.piropo || texto.split(' ').length > 2;
     const existente = this.cola.find((p) => p.usuario === usuario);
-    if (existente) { if (texto.length >= existente.motivo.length || texto.length > 12) existente.motivo = texto; return { tipo: 'cola', puesto: this.cola.indexOf(existente) + 1 }; }
+    if (existente) { if (util || !existente.util) { existente.motivo = texto; existente.util = Boolean(util); } return { tipo: 'cola', puesto: this.cola.indexOf(existente) + 1 }; }
+    // Con mucha fila no pierde turnos con «jaja» o emojis
+    if (!algo && this.cola.length > 3) return null;
+    const persona = this.#nueva(usuario, texto, util), m = this.memoria.get(usuario);
+    if (!persona) return null;
+    if (m?.callado) { persona.previo = m.motivo; m.callado = false; this.#alFrente(persona); persona.primero = false; } // contestó tarde: pasa ya
+    return { tipo: 'cola', nuevo: true, puesto: this.cola.indexOf(persona) + 1 };
+  }
+  #nueva(usuario, motivo, util) {
     const extra = this.pendientes.get(usuario);
     if (this.cola.length >= this.config.maximoEnCola && !extra) return null;
-    const persona = { usuario, motivo: texto, adelantados: 0, primero: false, recomendado: Boolean(extra?.recomendado) };
+    const persona = { usuario, motivo, util: Boolean(util), adelantados: 0, primero: false, bonus: extra?.bonus ?? 0 };
     this.cola.push(persona);
-    if (extra) {
-      this.pendientes.delete(usuario);
-      if (extra.primero) this.#alFrente(persona); else this.#adelantar(persona, extra.puestos);
-    }
-    return { tipo: 'cola', nuevo: true, puesto: this.cola.indexOf(persona) + 1 };
+    if (extra) { this.pendientes.delete(usuario); if (extra.primero) this.#alFrente(persona); else this.#adelantar(persona, extra.puestos); }
+    return persona;
   }
 
   regalo(usuario, monedas) {
@@ -94,12 +103,14 @@ export class Juego {
     this.donantes.set(usuario, (this.donantes.get(usuario) ?? 0) + monedas);
     const nivel = [...this.config.regalos].sort((a, b) => b.monedasMinimas - a.monedasMinimas).find((r) => monedas >= r.monedasMinimas);
     if (!nivel) return null;
-    if (nivel.accion === 'escudo') this.escudos.add(usuario);
-    else if (this.residentes.some((p) => p.usuario === usuario)) return { texto: '¡Gracias desde dentro del refugio!' };
-    this.#beneficio(usuario, { primero: nivel.accion === 'primero' || nivel.accion === 'escudo', recomendado: nivel.accion === 'recomendar', puestos: monedas });
+    if (nivel.escudo) this.escudos.add(usuario);
+    if (this.residentes.some((p) => p.usuario === usuario)) { this.reservas = Math.min(100, this.reservas + 8); return { texto: '+8 de reservas para todos. ¡Gracias!' }; }
+    this.#beneficio(usuario, { primero: nivel.primero, bonus: nivel.puntos, puestos: 5 });
+    // Quien regala sin haber escrito también tiene su turno
+    if (this.ventana?.usuario !== usuario && !this.cola.some((p) => p.usuario === usuario)) this.#nueva(usuario, 'les traigo un regalo', false);
     return { texto: nivel.texto };
   }
-  seguir(usuario) { if (!this.bloqueados.has(usuario)) this.#beneficio(usuario, { puestos: this.config.puestosPorSeguir }); }
+  seguir(usuario) { if (!this.bloqueados.has(usuario)) this.#beneficio(usuario, { puestos: this.config.puestosPorSeguir, bonus: this.config.puntosPorSeguir }); }
   gustar(cantidad) {
     const n = Number(cantidad);
     if (!(n > 0)) return;
@@ -107,13 +118,14 @@ export class Juego {
     if (this.apagon) this.apagon.van += n;
   }
 
-  #beneficio(usuario, { primero = false, puestos = 0, recomendado = false }) {
+  #beneficio(usuario, { primero = false, puestos = 0, bonus = 0 }) {
     if (this.residentes.some((p) => p.usuario === usuario)) return;
-    if (this.ventana?.usuario === usuario) { this.ventana.recomendado ||= recomendado; return; }
+    const suma = (x) => { x.bonus = Math.min(70, (x.bonus ?? 0) + bonus); };
+    if (this.ventana?.usuario === usuario) return suma(this.ventana);
     const persona = this.cola.find((p) => p.usuario === usuario);
-    if (persona) { persona.recomendado ||= recomendado; if (primero) this.#alFrente(persona); else this.#adelantar(persona, puestos); return; }
-    const e = this.pendientes.get(usuario) ?? { primero: false, puestos: 0, recomendado: false };
-    this.pendientes.set(usuario, { primero: e.primero || primero, puestos: e.puestos + puestos, recomendado: e.recomendado || recomendado });
+    if (persona) { suma(persona); if (primero) this.#alFrente(persona); else this.#adelantar(persona, puestos); return; }
+    const e = this.pendientes.get(usuario) ?? { primero: false, puestos: 0, bonus: 0 };
+    suma(e); this.pendientes.set(usuario, { primero: e.primero || primero, puestos: e.puestos + puestos, bonus: e.bonus });
   }
   #adelantar(persona, puestos) {
     const i = this.cola.indexOf(persona);
@@ -142,6 +154,7 @@ export class Juego {
     if (!p) return null;
     const intento = (this.intentos.get(p.usuario) ?? 0) + 1;
     this.intentos.set(p.usuario, intento);
+    this.decidido = false;
     // Quién es Imitador se sortea aquí: nunca depende de lo que la persona escribió
     if (!this.bolsa.length) this.bolsa = mezclar([true, false, false, false]);
     this.ventana = Object.assign(p, { numero: this.numero++, intento, imitador: this.bolsa.pop() });
@@ -149,27 +162,29 @@ export class Juego {
   }
 
   escuchar() { this.escucha = true; this.opiniones = new Map(); }
-  balance() { let aFavor = 0, enContra = 0; for (const o of this.opiniones?.values() ?? []) o.bien ? aFavor++ : enContra++; return { aFavor, enContra }; }
-  // Todo lo que el sargento necesita para decidir
-  expediente() {
-    this.escucha = false;
-    return { respuesta: this.ventana.respuesta ?? '', opiniones: [...(this.opiniones?.values() ?? [])].slice(-8).map((o) => o.texto), ...this.balance(), faltan: this.faltan(), ultimosEntraron: this.ultimos.filter(Boolean).length };
+  balance() { let aFavor = 0, enContra = 0; for (const bien of this.opiniones?.values() ?? []) bien ? aFavor++ : enContra++; return { aFavor, enContra }; }
+  situacion() { return { faltan: this.faltan(), dia: this.dia, dias: this.config.dias, dentro: this.residentes.length, reservas: this.reservas }; }
+  // Todo lo que el sargento necesita para decidir. final: ya no puede volver a preguntar
+  caso(final = false) {
+    const p = this.ventana, m = this.memoria.get(p.usuario), tarde = Boolean(p.previo);
+    return { motivo: p.previo ?? p.motivo, respuesta: tarde ? p.motivo : p.respuesta ?? '', antes: m?.oficio ?? null, intento: p.intento, bonus: p.bonus ?? 0, ...this.balance(), ...this.situacion(), minima: this.config.notaMinima, rapido: final || tarde || Boolean(p.vecino), esperada: final };
   }
-  resolver({ entra, oficio }) {
-    const p = this.ventana;
-    this.ventana = null; this.opiniones = null; this.escucha = false;
-    const dentro = entra && !this.bloqueados.has(p.usuario) && this.residentes.length < this.config.maximoTripulacion;
-    this.turno++;
-    this.ultimos.push(dentro); if (this.ultimos.length > 5) this.ultimos.shift();
-    if (!dentro) { this.fuera++; return false; }
-    p.oficio = oficio; this.residentes.push(p);
-    this.cola = this.cola.filter((q) => q.usuario !== p.usuario);
-    return true;
+  // Cada persona atendida es un día de invierno
+  resolver({ accion, oficio, reserva = 0 }) {
+    const p = this.ventana, lleno = this.residentes.length >= this.config.maximoTripulacion;
+    const dentro = accion === 'entra' && !this.bloqueados.has(p.usuario) && !lleno;
+    if (!p.vecino) this.memoria.set(p.usuario, { oficio, motivo: p.motivo, callado: !dentro && this.escucha && !p.respuesta });
+    if (this.memoria.size > 3000) this.memoria.delete(this.memoria.keys().next().value);
+    this.ventana = null; this.opiniones = null; this.escucha = false; this.turno++;
+    if (dentro) { p.oficio = oficio; this.residentes.push(p); this.cola = this.cola.filter((q) => q.usuario !== p.usuario); } else this.fuera++;
+    const cubiertos = this.puestos().filter((x) => x.quien).length;
+    this.reservas = Math.max(0, Math.min(100, Math.round((this.reservas + (dentro ? reserva : 0) + cubiertos * this.config.aportePorPuesto - this.config.gastoPorDia - this.residentes.length * this.config.gastoPorPersona) * 10) / 10));
+    return { dentro, lleno };
   }
 
-  tocaRecuento() { return this.turno % this.config.turnosEntreRecuentos === 0 && this.residentes.length > 1; }
-  tocaApagon() { return this.turno % 8 === 6; }
-  amanece() { return this.turno >= this.config.turnosPorNoche; }
+  tocaRecuento() { return this.turno % this.config.diasEntreRecuentos === 0 && this.residentes.length > 1 && !this.acabo(); }
+  tocaApagon() { return this.config.diasDeApagon.includes(this.turno); }
+  acabo() { return this.turno >= this.config.dias || this.reservas <= 0; }
 
   abrirApagon() {
     // La meta se ajusta al público: una parte de los likes que llegaron desde el apagón anterior
@@ -201,6 +216,7 @@ export class Juego {
     const p = this.residentes.find((r) => r.usuario === t[0][0]);
     if (!p) return null;
     this.residentes = this.residentes.filter((r) => r !== p);
+    if (p.imitador) this.reservas = Math.min(100, this.reservas + this.config.reservasPorImitador); // lo que tenía escondido
     return { usuario: p.usuario, imitador: p.imitador };
   }
   // Se apaga la luz: cada Imitador que siga dentro se lleva a un humano y queda al descubierto
@@ -210,15 +226,17 @@ export class Juego {
     this.acusaciones = null;
     const antes = this.residentes, imitadores = antes.filter((p) => p.imitador), intrusos = this.intrusos;
     const perdidos = mezclar(antes.filter((p) => !p.imitador && !this.escudos.has(p.usuario))).slice(0, imitadores.length + intrusos);
+    const robado = Math.min(this.reservas, (imitadores.length + intrusos) * this.config.reservasPorImitador);
+    this.reservas -= robado;
     this.intrusos = 0;
     this.residentes = antes.filter((p) => !p.imitador && !perdidos.includes(p));
-    return { imitadores: imitadores.map((p) => p.usuario), perdidos: perdidos.map((p) => p.usuario), intrusos, quedan: this.residentes.length };
+    return { imitadores: imitadores.map((p) => p.usuario), perdidos: perdidos.map((p) => p.usuario), intrusos, robado: Math.round(robado), quedan: this.residentes.length };
   }
 
-  amanecer() {
-    const cubiertos = this.puestos().filter((p) => p.quien).length, gano = cubiertos >= this.meta;
-    const r = { gano, noche: this.noche, meta: this.meta, cubiertos, residentes: this.residentes.map((p) => p.usuario), ojos: this.mejores() };
-    if (gano) { this.record = Math.max(this.record, this.noche); this.noche++; } else this.noche = 1;
+  terminar() {
+    const gano = this.reservas > 0 && this.residentes.length > 0, r = { gano, invierno: this.invierno, dia: this.turno, dentro: this.residentes.length, fuera: this.fuera, residentes: this.residentes.map((p) => p.usuario), ojos: this.mejores() };
+    if (gano) this.record = Math.max(this.record, this.residentes.length);
+    this.invierno++;
     return { ...r, record: this.record };
   }
   mejores() { return [...this.ojos].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([usuario, puntos]) => ({ usuario, puntos })); }
@@ -227,8 +245,8 @@ export class Juego {
   estado() {
     const c = this.config, puestos = this.puestos();
     return {
-      noche: this.noche, record: this.record, turno: this.turno, turnos: c.turnosPorNoche, faltanRecuento: c.turnosEntreRecuentos - (this.turno % c.turnosEntreRecuentos),
-      puestos, cubiertos: puestos.filter((p) => p.quien).length, meta: this.meta, dentro: this.residentes.length, fuera: this.fuera, minima: c.notaMinima,
+      invierno: this.invierno, record: this.record, dia: this.dia, dias: c.dias, reservas: Math.ceil(this.reservas), faltanRecuento: c.diasEntreRecuentos - (this.turno % c.diasEntreRecuentos),
+      puestos, dentro: this.residentes.length, cupo: c.maximoTripulacion, fuera: this.fuera, minima: c.notaMinima,
       enCola: this.cola.length, proximos: this.cola.slice(0, 3).map((p) => ({ usuario: p.usuario, motivo: p.motivo })), ojos: this.mejores(),
       top: [...this.donantes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n),
     };
