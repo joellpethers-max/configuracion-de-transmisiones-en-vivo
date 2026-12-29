@@ -1,9 +1,9 @@
 // El interior del búnker: seis salas y hasta 120 personas, 20 por sala, trabajando.
-// Cada sala y cada muñeco se dibuja en 3D una sola vez; después solo se mueven sus fotos. Así caben muchos sin trabarse.
+// Cada sala y cada persona se dibuja en 3D una sola vez; después solo se mueven sus fotos. Así caben muchos sin trabarse.
 import * as T from 'three';
 import { mat, malla, esfera, caja, cilindro, toro, capsula, animar } from './personajes.js';
 
-const { sin, abs, PI, min, max } = Math, CW = 112, CH = 154, COLS = 5, FILAS = 24; // tamaño de cada foto en la hoja; 4 posturas por persona
+const { sin, abs, PI, min, max } = Math, CW = 112, CH = 154, MAXIMO = 120; // tamaño de cada postura; cada persona tiene su foto con 4
 const ORDEN = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const RECTA = (i) => ({ x: 46 + (i % 2) * 500, y: 318 + Math.floor(i / 2) * 308, w: 488, h: 300 });
 // Sitio de cada persona: [x, fila, alto, cuánto sube]. Con hasta 8 van grandes; con más se aprietan en tres filas
@@ -29,11 +29,10 @@ const UTIL = {
   musica: () => [malla(capsula(.03, .24), '#20262b', 0, -.12, .08), malla(esfera(), '#8b97a8', 0, -.3, .08, .085)],
 };
 
-export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoLienzo }) {
-  const x = lienzo.getContext('2d', { alpha: false }), hoja = document.createElement('canvas'); hoja.width = CW * 4 * COLS; hoja.height = CH * FILAS; const hx = hoja.getContext('2d');
-  // La misma hoja a la mitad: de lejos se copia sin que la gráfica tenga que reducir nada
-  const mini = document.createElement('canvas'); mini.width = hoja.width / 2; mini.height = hoja.height / 2; const mx = mini.getContext('2d'); mx.imageSmoothingQuality = 'high';
-  const salas = ORDEN.map((o, i) => ({ o, r: RECTA(i), img: null, nombre: '', verbo: '' })), gente = new Map(), libres = [...Array(FILAS * COLS).keys()];
+export function crearRefugio(lienzo, { encargar, imprimir, posturas, crear, quitar, anchoLienzo }) {
+  const x = lienzo.getContext('2d', { alpha: false });
+  const lamina = (e) => { const c = document.createElement('canvas'); c.width = CW * 2 * e; c.height = CH * 2 * e; return c; };
+  const salas = ORDEN.map((o, i) => ({ o, r: RECTA(i), img: null, nombre: '', verbo: '' })), gente = new Map();
   let est = null, foco = null, golpeEn = 0, alarma = null, globos = [], cam = { s: 1, x: 0, y: 0 }, meta = { ...cam }, visible = false;
 
   // Luz común para salas y muñecos
@@ -52,7 +51,8 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
   function retratar(p) { // cuatro posturas: trabajo 1, trabajo 2, fiesta, de pie
     const m = crear(p.u, p.motivo), util = new T.Group(); util.position.set(0, -.3, .06); util.add(...UTIL[p.o]()); m.brazos[1].c.add(util);
     m.g.rotation.y = p.giro; S.add(m.g); m.fase = 0; m.animo = p.im % 3 ? 'normal' : 'feliz';
-    [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]].forEach(([modo, pose], i) => { m.modo = modo; m.pose = pose; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); const cx = (p.celda % COLS * 4 + i) * CW, cy = Math.floor(p.celda / COLS) * CH; hx.clearRect(cx, cy, CW, CH); imprimir(S, camM, CW, CH, hx, cx, cy, CW, CH); mx.clearRect(cx / 2, cy / 2, CW / 2, CH / 2); mx.drawImage(hoja, cx, cy, CW, CH, cx / 2, cy / 2, CW / 2, CH / 2); });
+    const P = [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]]; p.foto = lamina(1); p.mini = lamina(.5); // la mitad se usa de lejos
+    posturas(S, camM, CW, CH, (i) => { [m.modo, m.pose] = P[i]; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); }, [p.foto, p.mini]);
     quitar(m); p.listo = true;
   }
   const sitio = (o) => { const usados = new Set([...gente.values()].filter((p) => p.o === o).map((p) => p.lugar)); let i = 0; while (usados.has(i)) i++; return i; };
@@ -65,10 +65,10 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
     estado(d) { est = d; },
     gente(l) {
       const hay = new Set(l.map((d) => d.usuario)), nuevos = l.filter((d) => !gente.has(d.usuario)).length;
-      for (const [u, p] of gente) if (!hay.has(u)) { if (p.celda >= 0) libres.push(p.celda); gente.delete(u); }
+      for (const [u, p] of gente) if (!hay.has(u)) gente.delete(u);
       for (const d of l) {
         let p = gente.get(d.usuario);
-        if (!p) { const lugar = sitio(d.oficio); p = { u: d.usuario, motivo: d.motivo, o: d.oficio, lugar, x: nuevos < 9 && gente.size ? -.12 - nuevos * .05 : null, giro: lugar % 2 ? -.32 : .32, im: gente.size, salto: 0, extra: 0, celda: lugar < 20 ? libres.shift() ?? -1 : -1 }; gente.set(d.usuario, p); if (p.celda >= 0) encargar(() => gente.has(p.u) && retratar(p)); }
+        if (!p) { const lugar = sitio(d.oficio); p = { u: d.usuario, motivo: d.motivo, o: d.oficio, lugar, x: nuevos < 9 && gente.size ? -.12 - nuevos * .05 : null, giro: lugar % 2 ? -.32 : .32, im: gente.size, salto: 0, extra: 0, cabe: lugar < 20 && gente.size < MAXIMO }; gente.set(d.usuario, p); if (p.cabe) encargar(() => gente.get(p.u) === p && retratar(p)); }
         p.fuera = d.fuera; p.aprendiz = d.aprendiz; p.hechas = d.hechas;
       }
       for (const o of ORDEN) { const g = [...gente.values()].filter((p) => p.o === o), plan = g.some((p) => p.lugar > 7) ? MUCHOS : POCOS; for (const p of g) { [p.tx, p.fila, p.alto, p.sube] = plan[p.lugar % 20]; p.x ??= p.tx; } }
@@ -82,7 +82,7 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
     fiesta() { golpeEn = 2.6; },
     pintar(t, dt) {
       const k = lienzo.width / 1080, a = 1 - Math.exp(-dt * 5); for (const q of ['s', 'x', 'y']) cam[q] += (meta[q] - cam[q]) * a; golpeEn = max(0, golpeEn - dt);
-      x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#17110f'; x.fillRect(0, 0, 1080, 1920); x.setTransform(k * cam.s, 0, 0, k * cam.s, k * cam.x, k * cam.y); x.imageSmoothingQuality = 'low'; // «medium» obliga a la gráfica a rehacer la hoja entera en cada cuadro
+      x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#17110f'; x.fillRect(0, 0, 1080, 1920); x.setTransform(k * cam.s, 0, 0, k * cam.s, k * cam.x, k * cam.y); x.imageSmoothingQuality = 'low'; // «medium» obliga a la gráfica a rehacer cada foto en cada cuadro
       x.textAlign = 'center';
       const porSala = new Map(ORDEN.map((o) => [o, []])); for (const p of gente.values()) porSala.get(p.o).push(p);
       for (const s of salas) {
@@ -91,18 +91,18 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
         const lejos = k * cam.s < .75; if (s.img) x.drawImage(lejos && r.w * k * cam.s < s.img.width * .7 ? s.peq : s.img, r.x, r.y, r.w, r.h);
         const l = porSala.get(s.o), arde = alarma?.oficio === s.o;
         for (const fila of [0, 1, 2]) for (const p of l) {
-          if (p.fila !== fila || p.fuera || p.celda < 0 || !p.listo) continue;
+          if (p.fila !== fila || p.fuera || !p.listo) continue;
           const anda = abs(p.tx - p.x) > .01; p.x += Math.sign(p.tx - p.x) * min(abs(p.tx - p.x), dt * .42); p.salto = max(0, p.salto - dt * 2.2); p.extra = max(0, p.extra - dt);
           const vel = p.extra || arde ? 7 : 2.4, f = anda ? 3 : golpeEn ? 2 : ((t * vel + p.im * .77) | 0) % 9 === 8 && !arde ? 3 : ((t * vel + p.im * .77) | 0) % 2, h = p.alto, w = h * CW / CH, suelo = r.y + r.h - p.sube, m = h * k * cam.s < CH * .62 ? 2 : 1;
           const bote = anda ? abs(sin(t * 11 + p.im)) * 9 : golpeEn ? abs(sin(t * 9 + p.im)) * 16 : sin(p.salto * PI) * 26 + abs(sin(t * vel * 1.57 + p.im)) * 3;
-          x.drawImage(m > 1 ? mini : hoja, (p.celda % COLS * 4 + f) * CW / m, Math.floor(p.celda / COLS) * CH / m, CW / m, CH / m, r.x + p.x * r.w - w / 2, suelo - h - bote, w, h);
+          x.drawImage(m > 1 ? p.mini : p.foto, f % 2 * CW / m, (f >> 1) * CH / m, CW / m, CH / m, r.x + p.x * r.w - w / 2, suelo - h - bote, w, h);
           p.px = r.x + p.x * r.w; p.py = suelo - h + 14;
         }
         if (arde) { const q = .16 + .14 * sin(t * 8); x.fillStyle = `rgba(255,40,20,${q})`; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = '#fff'; x.font = '46px B'; for (let i = 0; i < 5; i++) { const z = (t * .5 + i * .2) % 1; x.globalAlpha = 1 - z; x.fillText(alarma.icono, r.x + 60 + i * 92 + sin(t * 3 + i) * 12, r.y + r.h - 40 - z * 190); } x.globalAlpha = 1; }
         const d = est?.puestos.find((q) => q.oficio === s.o); x.fillStyle = '#0b1428d8'; x.fillRect(r.x, r.y, r.w, 36); x.textAlign = 'left'; x.font = '24px T'; x.fillStyle = '#ffd76a'; x.fillText(s.nombre, r.x + 10, r.y + 27); const an = x.measureText(s.nombre).width; x.font = '21px B'; x.fillStyle = '#cfe0ff'; x.fillText(`escribe ${s.verbo}`, r.x + 22 + an, r.y + 26); x.textAlign = 'right'; x.font = '24px T'; x.fillStyle = d && d.hay >= d.cupo ? '#8ff0bd' : '#ff9b8a'; if (d) x.fillText(`${d.hay}/${d.cupo}`, r.x + r.w - 10, r.y + 27); x.textAlign = 'center';
         const mejora = { chef: ['estufa', '♨️'], campo: ['invernadero', '🍅'], medico: ['botiquin', '🧰'], guerra: ['radio', '📡'] }[s.o]; if (mejora && est?.mejoras.includes(mejora[0])) { x.font = '34px B'; x.fillStyle = '#fff'; x.fillText(mejora[1], r.x + r.w - 28, r.y + 76); }
-        const sobran = l.filter((p) => p.celda < 0).length; if (sobran) { x.font = '24px B'; x.fillStyle = '#ffd76a'; x.fillText(`+${sobran}`, r.x + 28, r.y + 66); }
-        if (cam.s > 1.6) { const lleno = l.length > 8, toca = 2 - ((t / 2.5 | 0) % 3); x.font = lleno ? '13px B' : '15px B'; for (const p of l) { if (!p.listo || p.fuera || p.celda < 0 || (lleno && p.fila !== toca)) continue; const n = corto(p.u, lleno ? 10 : 13), an2 = x.measureText(n).width + 10; x.fillStyle = '#0b1428d8'; x.fillRect(p.px - an2 / 2, p.py - 12, an2, 19); x.fillStyle = p.aprendiz ? '#ffd76a' : '#fff'; x.fillText(n, p.px, p.py + 3); } }
+        const sobran = l.filter((p) => !p.cabe).length; if (sobran) { x.font = '24px B'; x.fillStyle = '#ffd76a'; x.fillText(`+${sobran}`, r.x + 28, r.y + 66); }
+        if (cam.s > 1.6) { const lleno = l.length > 8, toca = 2 - ((t / 2.5 | 0) % 3); x.font = lleno ? '13px B' : '15px B'; for (const p of l) { if (!p.listo || p.fuera || (lleno && p.fila !== toca)) continue; const n = corto(p.u, lleno ? 10 : 13), an2 = x.measureText(n).width + 10; x.fillStyle = '#0b1428d8'; x.fillRect(p.px - an2 / 2, p.py - 12, an2, 19); x.fillStyle = p.aprendiz ? '#ffd76a' : '#fff'; x.fillText(n, p.px, p.py + 3); } }
         x.restore();
       }
       // Globos: quién habla o trabaja ahora

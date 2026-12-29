@@ -147,14 +147,21 @@ export function crearEscena(canvas, lienzoRefugio) {
     const d = ajuste.dpr, H = canvas.height / d; R.setViewport(0, H - h / d, w / d, h / d); R.setScissor(0, H - h / d, w / d, h / d); R.setScissorTest(true); R.render(sc, ca); ctx.drawImage(canvas, 0, 0, w, h, dx, dy, dw, dh);
     R.setScissorTest(false); R.setViewport(0, 0, canvas.width / d, H);
   }
-  const encargos = [], refugio = crearRefugio(lienzoRefugio, { encargar: (f) => encargos.push(f), imprimir, crear: crearVisitante, quitar, anchoLienzo: () => canvas.width }); api.refugio = refugio;
+  // Cuatro posturas en un cuadro de 2×2 y una sola copia a cada destino: copiar es lo caro en gráficas pequeñas
+  function posturas(sc, ca, w, h, antes, destinos) {
+    const d = ajuste.dpr, H = canvas.height / d; R.setScissorTest(true);
+    for (let i = 0; i < 4; i++) { antes(i); const x = i % 2 * w / d, y = H - ((i >> 1) + 1) * h / d; R.setViewport(x, y, w / d, h / d); R.setScissor(x, y, w / d, h / d); R.render(sc, ca); }
+    for (const c of destinos) c.getContext('2d').drawImage(canvas, 0, 0, w * 2, h * 2, 0, 0, c.width, c.height);
+    R.setScissorTest(false); R.setViewport(0, 0, canvas.width / d, H);
+  }
+  let espera = 0; const encargos = [], refugio = crearRefugio(lienzoRefugio, { encargar: (f) => encargos.push(f), imprimir, posturas, crear: crearVisitante, quitar, anchoLienzo: () => canvas.width }); api.refugio = refugio;
   let fps = 0, peor = 0, pico = 0, dia = 0, metaDia = 0, cuadros = 0, desde = performance.now(), antes = desde; const cNoche = new T.Color('#0d1a33'), cDia = new T.Color('#f3a87a'), nNoche = new T.Color('#14264a'), nDia = new T.Color('#e8a184');
   function paso(ahora) {
     if (ahora - antes < 30) return; // 30 por segundo: lo mismo que emite el directo, y deja aire a LIVE Studio
     pico = Math.max(pico, ahora - antes); const dt = Math.min(.1, (ahora - antes) / 1000); antes = ahora; t += dt;
     for (const a of [...tareas]) { a.t += dt; const k = Math.min(1, a.t / a.seg); a.f(k); if (k === 1) { tareas.delete(a); a.ok(); } }
-    // Como mucho una foto nueva por cuadro. Con el refugio a la vista, la puerta ni se anima ni se dibuja
-    if (encargos.length) encargos.shift()();
+    // Como mucho una foto nueva cada cuatro cuadros. Con el refugio a la vista, la puerta ni se anima ni se dibuja
+    if (encargos.length && ++espera % 4 === 0) encargos.shift()();
     if (refugio.visible) { refugio.pintar(t, dt); medir(ahora); return; }
     if (F.visible) { for (const p of [...grupo, sarg, ...fila, ...elenco, ...(visita ? [visita] : [])]) animar(p, t, dt); animarChispa(perra, t);
       bichos.forEach((b, i) => { b.position.y = .75 + sin(t * .9 + i * 2) * .22; b.rotation.y = .45 + sin(t * .6 + i) * .35; b.position.z = -2.7 - (i % 2) * .5 + (metaCorte < 1 ? .35 : 0); });
