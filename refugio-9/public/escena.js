@@ -78,7 +78,7 @@ export function crearEscena(canvas) {
   async function caminar(p, x, z, seg, final) { const a = p.g.position.clone(), r = Math.atan2(x - a.x, z - a.z); p.modo = 'camina'; await mover(seg, (k) => { p.g.position.set(a.x + (x - a.x) * k, a.y, a.z + (z - a.z) * k); p.g.rotation.y += (r - p.g.rotation.y) * .18; }); if (final !== undefined) { p.modo = 'quieto'; const r0 = p.g.rotation.y; await mover(.25, (k) => { p.g.rotation.y = r0 + (final - r0) * k; }); } }
   const pos = { dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
   const cp = new T.Vector3(...pos.dos[0]), cm = new T.Vector3(...pos.dos[1]), v1 = new T.Vector3(), v2 = new T.Vector3();
-  const ajuste = { px: 1080, dpr: Math.min(devicePixelRatio, alta ? 2 : 1.25) };
+  const ajuste = { px: 1080, dpr: Math.min(devicePixelRatio, alta ? 2 : 1) };
   function tam() { R.setPixelRatio(ajuste.dpr); R.setSize(ajuste.px, ajuste.px * 16 / 9, false); }
 
   const api = {
@@ -142,7 +142,7 @@ export function crearEscena(canvas) {
     cam.position.set(cp.x + sin(t * .5) * .06 + (random() - .5) * sacude, cp.y + sin(t * .37) * .04 + (random() - .5) * sacude, cp.z); cam.lookAt(cm.x, cm.y - .12, cm.z);
     R.shadowMap.needsUpdate = cuadros % 3 === 0; R.render(S, cam); api.alPintar?.();
     // Si el ordenador no llega a 23 cuadros, baja la calidad sola: primero nitidez, luego sombras
-    if (++cuadros === 75 && !alta) { fps = 75000 / (ahora - desde); if (fps < 23) { if (ajuste.dpr > .75) { ajuste.dpr = Math.max(.75, ajuste.dpr * .85); tam(); } else if (++lento > 2) luz.sol.castShadow = lIn.castShadow = false; } else lento = 0; cuadros = 0; desde = ahora; }
+    if (++cuadros === 75 && !alta) { fps = 75000 / (ahora - desde); if (ahora < 12000) lento = 0; else if (fps < 23) { if (ajuste.dpr > .75) { ajuste.dpr = Math.max(.75, ajuste.dpr * .85); tam(); } else if (++lento > 2) luz.sol.castShadow = lIn.castShadow = false; } else lento = 0; cuadros = 0; desde = ahora; }
   }
   fundir(F); fundir(I);
   // Prepara las dos salas al cargar: así el primer recuento no da un tirón
