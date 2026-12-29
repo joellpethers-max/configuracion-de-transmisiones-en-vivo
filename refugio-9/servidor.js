@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as pausa } from 'node:timers/promises';
 import { Juego } from './juego.js';
 import { pensar, llamar, charlar } from './cerebro.js';
-import { CIERRE, elegir, nombres } from './contenido.js';
+import { CIERRE, SALAS, elegir, nombres } from './contenido.js';
 
 const ruta = (f) => new URL(f, import.meta.url);
 try { process.loadEnvFile(ruta('.env')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -34,7 +34,7 @@ const esperar = (ms) => pausa(ms / ritmo);
 const JS = 'text/javascript', M = 'node_modules/';
 const ARCHIVOS = {
   '/': ['public/index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['public/app.js', JS], '/escena.js': ['public/escena.js', JS], '/personajes.js': ['public/personajes.js', JS],
+  '/app.js': ['public/app.js', JS], '/escena.js': ['public/escena.js', JS], '/personajes.js': ['public/personajes.js', JS], '/refugio.js': ['public/refugio.js', JS],
   '/three/three.module.js': [M + 'three/build/three.module.js', JS], '/three/three.core.js': [M + 'three/build/three.core.js', JS],
   '/titulo.woff2': [M + '@fontsource/bungee/files/bungee-latin-400-normal.woff2', 'font/woff2'],
   '/texto.woff2': [M + '@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2', 'font/woff2'],
@@ -57,6 +57,8 @@ function abrirVentana(direccion) {
 const pantallas = new Set();
 const enviar = (tipo, datos = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...datos, tipo })}\n\n`); };
 const estado = () => enviar('estado', juego.estado());
+const gente = () => enviar('gente', { lista: juego.gente() });
+const inicio = () => ({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos, lista: juego.gente(), salas: Object.entries(SALAS).map(([oficio, x]) => ({ oficio, sala: x.sala, verbo: x.verbo })) });
 
 const puerto = Number(process.env.PUERTO) || 3009;
 const url = `http://localhost:${puerto}`;
@@ -66,7 +68,7 @@ const servidor = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
     pantallas.add(res);
     req.on('close', () => pantallas.delete(res));
-    res.write(`data: ${JSON.stringify({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos })}\n\n`);
+    res.write(`data: ${JSON.stringify(inicio())}\n\n`);
     return;
   }
   const a = archivo(camino);
@@ -91,7 +93,7 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   const quien = l.match(/^\s*bloquear\s+@?(.+?)\s*$/i)?.[1];
   if (!quien) return;
   juego.bloquear(quien);
-  estado();
+  estado(); gente();
 });
 
 // Agrupa los avisos: en un directo grande llegan cientos por segundo
@@ -102,6 +104,7 @@ const pronto = () => { aviso ??= setTimeout(() => {
   novedades = [];
   if (juego.acusaciones) enviar('acusados', { votos: juego.acusados() });
   if (juego.apagon) enviar('apagonVa', juego.apagon);
+  if (juego.emergencia) enviar('emergenciaVa', { van: juego.emergencia.van, meta: juego.emergencia.meta });
 }, 250); };
 let contesto = null; // corta la espera cuando la persona responde
 let charla = null, ultimoHumano = 0, ultimoTurno = Date.now(), ultimaLlamada = 0;
@@ -113,12 +116,20 @@ const oyentes = {
     if (r.tipo === 'respuesta') { enviar('respuesta', { texto: r.texto }); contesto?.(); return; }
     if (r.tipo === 'opinion') return enviar('opinion', r);
     if (r.tipo === 'cola') novedades.push(r.puesto === 1 ? `📣 ${u}, vas en seguida` : `📋 ${u} está en la fila: nº ${r.puesto}`);
-    if (r.tipo === 'dentro') { charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
+    if (r.tipo === 'nada') return;
+    if (r.tipo === 'aviso') novedades.push(r.texto);
+    if (r.tipo === 'tarea' || r.tipo === 'ayuda') {
+      enviar(r.tipo, r);
+      if (r.tipo === 'tarea') novedades.push(r.aprendio ? `🎓 ¡${u} ya domina ${SALAS[r.oficio].sala}!` : `${'⭐'.repeat(Math.min(3, Math.ceil(r.hechas / 3)))} ${u} trabaja en ${SALAS[r.oficio].sala}: ${r.hechas}`);
+      if (r.aprendio) gente();
+    }
+    if (r.tipo === 'explora') { enviar('explora', r); novedades.push(`🥾 ${u} sale a explorar la nieve`); }
+    if (r.tipo === 'dentro') { enviar('burbuja', { usuario: u, texto: r.texto.slice(0, 48) }); charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
     pronto();
   },
   alRegalar(u, m) { const r = u && juego.regalo(u, m); if (!r) return; ultimoHumano = Date.now(); enviar('regalo', { usuario: u, texto: r.texto }); pronto(); },
   alSeguir(u) { if (u) { juego.seguir(u); pronto(); } },
-  alGustar(n) { juego.gustar(n); if (juego.apagon) pronto(); },
+  alGustar(n) { juego.gustar(n); if (juego.apagon || juego.emergencia) pronto(); },
   alUnirse(u) { if (u && juego.unirse(u)) { novedades.push(`👋 ${u} llegó. ¿Qué sabes hacer?`); pronto(); } },
   alCambiar(c) { chat = c; enviar('latido', { chat }); },
 };
@@ -158,11 +169,15 @@ async function turno(p) {
   juego.decidido = true;
   enviar('nota', { utilidad: v.nota, minima: config.notaMinima, bonus: p.bonus ?? 0 });
   await esperar(1300);
-  const { dentro, lleno } = juego.resolver(v);
+  const { dentro, lleno } = juego.resolver(v), oficio = p.oficio;
   await decir('sargento', lleno && v.accion === 'entra' ? 'Me sirve, pero no queda ni una litera. Vuelva luego.' : v.frase, 5500);
-  enviar('resultado', { entra: dentro, usuario: nombre, oficio: dentro ? v.oficio : null, faltan: nombres(juego.faltan().slice(0, 2)) });
+  enviar('resultado', { entra: dentro, usuario: nombre, oficio: dentro ? oficio : null, faltan: nombres(juego.faltan().slice(0, 2)) });
   guardar(); estado();
-  await esperar(dentro ? 2500 : 2700);
+  await esperar(dentro ? 2600 : 2700);
+  if (!dentro) return;
+  gente(); // se le ve llegar a su sala, con su tarea
+  enviar('instala', { usuario: nombre, oficio, sala: SALAS[oficio].sala, verbo: SALAS[oficio].verbo, aprendiz: p.aprendiz });
+  await esperar(3400);
 }
 
 async function apagon() {
@@ -172,6 +187,26 @@ async function apagon() {
   enviar('finApagon', { exito: juego.cerrarApagon() });
   estado();
   await esperar(3500);
+}
+
+async function emergencia() {
+  const { manos, re, bien, mal, ...e } = juego.abrirEmergencia();
+  enviar('emergencia', { ...e, segundos: config.segundosEmergencia / ritmo });
+  voz(`${e.titulo.replace(/[¡!]/g, '').toLowerCase()}. ¡Escriban ${e.palabra.toLowerCase()}!`);
+  for (let i = 0; i < config.segundosEmergencia * 4 && juego.emergencia.van < e.meta; i++) await esperar(250);
+  await esperar(400);
+  enviar('finEmergencia', juego.cerrarEmergencia());
+  guardar(); estado();
+  await esperar(3600);
+}
+const voz = (texto) => enviar('voz', { texto }); // el sargento por el altavoz, sin cambiar de escena
+
+// Lo que pasa dentro al acabar cada turno: vuelve la expedición o se termina una obra
+async function vidaDentro() {
+  const x = juego.volverExpedicion();
+  if (x) { gente(); estado(); enviar('vuelve', x); voz(`${deViva(x.usuario)} ${x.texto}`); await esperar(3800); }
+  const m = juego.terminarObra();
+  if (m) { estado(); enviar('mejora', m); voz(`¡Obra terminada! ${m.nombre.toLowerCase()}`); await esperar(3800); }
 }
 
 async function recuento() {
@@ -189,7 +224,7 @@ async function recuento() {
   await esperar(2800);
   const r = juego.recuento();
   enviar('recuentoVerdad', r);
-  guardar(); estado();
+  guardar(); estado(); gente();
   await esperar(5000);
   await decir('sargento', elegir(r.perdidos.length || r.imitadores.length ? CIERRE.recuentoMal : CIERRE.recuentoLimpio));
   enviar('finRecuento');
@@ -204,11 +239,13 @@ async function esperaChat() {
     enviar('llama');
     return decir('sargento', `${deViva(u)}: ${charlar(texto, juego.situacion())}`);
   }
-  if (pasa(Math.max(ultimoTurno, ultimoHumano), config.segundosHastaVecino)) { await turno(juego.siguiente(true)); ultimoTurno = Date.now(); return true; }
+  if (pasa(ultimoTurno, config.segundosHastaVecino)) { ultimoTurno = Date.now(); const p = juego.siguiente(true); if (p) { await turno(p); ultimoTurno = Date.now(); return true; } }
   if (pasa(ultimaLlamada, juego.llegados.length ? 7 : config.segundosEntreLlamadas)) {
     const quien = juego.llegados.pop(); ultimaLlamada = Date.now();
     enviar('llama');
-    return decir('sargento', llamar({ faltan: juego.faltan(), nombre: quien && deViva(quien), quedan: config.dias - juego.turno }));
+    await decir('sargento', llamar({ faltan: juego.faltan(), nombre: quien && deViva(quien), quedan: config.dias - juego.dia + 1 }));
+    if (juego.residentes.length && !juego.cola.length) enviar('refugio'); // mientras nadie llama, se ve a la gente trabajar
+    return;
   }
   await esperar(200);
 }
@@ -217,8 +254,10 @@ async function jugada() {
   if (juego.cola.length) { await turno(juego.siguiente()); ultimoTurno = Date.now(); }
   else if (await esperaChat() !== true) return;
   // El recuento y el apagón son para jugarlos: sin nadie escribiendo no salen
+  await vidaDentro();
   if (Date.now() - ultimoHumano > 120_000 / ritmo || juego.acabo()) return;
   if (juego.tocaApagon()) await apagon();
+  else if (juego.tocaEmergencia()) await emergencia();
   if (juego.tocaRecuento()) await recuento();
 }
 for (;;) {
@@ -226,14 +265,14 @@ for (;;) {
     if (!juego.acabo()) { await jugada(); continue; }
     enviar('final', juego.terminar());
     await esperar(11_000);
-    juego.nuevoInvierno(); guardar();
+    juego.nuevoInvierno(); guardar(); gente();
     enviar('nuevoInvierno', { invierno: juego.invierno });
     estado();
     await esperar(2500);
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
-    juego.ventana = juego.acusaciones = juego.apagon = null; juego.escucha = false;
-    enviar('inicio', { ...juego.estado(), regalos: config.regalos });
+    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = null; juego.escucha = false;
+    enviar('inicio', inicio());
     await esperar(1000);
   }
 }

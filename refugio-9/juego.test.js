@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
 import { pensar, analizar } from './cerebro.js';
-import { VECINOS } from './contenido.js';
+import { VECINOS, EMERGENCIAS } from './contenido.js';
 import { nombre } from './tiktok.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url), 'utf8')), TODOS = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const nuevo = (g) => new Juego(config, g);
 const caso = (motivo, x = {}) => ({ motivo, faltan: TODOS, dia: 5, dias: 30, dentro: 3, reservas: 60, ...x });
 const parte = (accion, c) => { let n = 0; for (let i = 0; i < 300; i++) n += pensar(c).accion === accion; return n / 300; };
 const atender = (j, accion, oficio) => j.resolver({ accion, oficio });
+const meter = (j, ...l) => { for (const [u, o] of l) { j.comentar(u, 'puedo entrar'); j.siguiente(); atender(j, 'entra', o); } };
 
 test('comentarios reales del directo entran en la fila y se quedan con lo más útil', () => {
   const j = nuevo();
@@ -56,7 +57,7 @@ test('entrevista: contesta, opina el chat, y quien contesta tarde pasa ya', () =
   j.escuchar(); assert.equal(j.comentar('b1', 'sí, que entre').aFavor, 1); assert.equal(j.comentar('c1', 'miente').enContra, 1); assert.equal(j.comentar('d1', 'puedo entrar').tipo, 'cola');
   atender(j, 'fuera', 'chef'); assert.equal(j.comentar('a1', 'hago sopa de papa').puesto, 1);
   j.siguiente(); const c = j.caso(); assert.deepEqual([c.motivo, c.respuesta, c.rapido], ['hola soy chef', 'hago sopa de papa', true]);
-  atender(j, 'entra', 'chef'); assert.ok(!j.faltan().includes('chef')); assert.equal(j.comentar('a1', 'gracias').tipo, 'dentro');
+  atender(j, 'entra', 'chef'); assert.equal(j.puestos().find((p) => p.oficio === 'chef').hay, 1); assert.equal(j.comentar('a1', 'gracias').tipo, 'dentro');
 });
 test('nada delata al Imitador antes de tiempo', () => {
   const j = nuevo(); j.bolsa = [true]; j.comentar('ana', 'soy chef'); j.siguiente(); atender(j, 'entra', 'chef');
@@ -71,17 +72,40 @@ test('recuento: se acusa por nombre', () => {
 test('apagón, filtro, bloqueo y partida guardada', () => {
   let j = nuevo(); j.abrirApagon(); j.gustar('5'); j.gustar(10); assert.equal(j.apagon.van, 15); assert.equal(j.cerrarApagon(), false); assert.equal(j.intrusos, 1);
   assert.equal(j.comentar('a1', 's3xo aqui'), null); j.comentar('b1', 'soy panadera'); j.bloquear('b1'); assert.equal(j.cola.length, 0); assert.equal(j.comentar('b1', 'hola'), null);
-  j.siguiente(true); atender(j, 'entra', 'chef'); j = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(j.dia, 2); assert.equal(j.residentes.length, 1); assert.ok(j.reservas > 50 && j.reservas < 60);
+  j.siguiente(true); atender(j, 'entra', 'chef'); j = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(j.turno, 1); assert.equal(j.residentes.length, 1); assert.equal(j.reservas, 60);
 });
 test('en pantalla sale el nombre del chat', () => {
   assert.equal(nombre({ displayId: 'jeremias.r88', nickname: 'PATO FF' }), 'PATO FF'); assert.equal(nombre({ displayId: 'otro', nickname: 'Pato ff' }), 'otro'); assert.equal(nombre({ displayId: 'jeremias.r88', nickname: 'PATO FF' }), 'PATO FF'); assert.equal(nombre({ displayId: 'ana1', nickname: '✨🔥' }), 'ana1');
 });
+test('tareas: cada quien trabaja en su sala, y el aprendiz aprende', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', null]); const antes = j.reservas, b = j.residentes[1];
+  assert.ok(b.aprendiz); assert.equal(j.necesarios(), 1);
+  assert.equal(j.comentar('ana', '¡COCINAR!').tipo, 'tarea'); assert.equal(j.reservas, antes + 1); assert.equal(j.comentar('ana', 'cocinar').tipo, 'nada'); assert.match(j.comentar('ana', 'regar').texto, /COCINAR/);
+  b.oficio = 'campo'; for (let i = 0; i < 3; i++) { b.ultima = 0; assert.equal(j.comentar('beto', 'regar').aprendio, i === 2); } assert.equal(j.necesarios(), 2);
+});
+test('emergencia: ayuda todo el chat, con tope por persona', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef']); const e = j.abrirEmergencia(), v = e.van;
+  j.comentar('ana', e.palabra); assert.equal(e.van, v + 2); for (let i = 0; i < 9; i++) j.comentar('fuera1', e.palabra); assert.equal(e.van, v + 8); j.gustar(16); assert.equal(e.van, v + 10); assert.equal(j.cola.length, 0);
+  e.van = e.meta; const r = j.cerrarEmergencia(); assert.ok(r.exito); assert.equal(r.heroe, 'fuera1');
+  for (const x of EMERGENCIAS) assert.ok(x.re.test(x.palabra.toLowerCase()), x.palabra);
+});
+test('expediciones y obras', () => {
+  const j = nuevo(); meter(j, ['ana', 'guerra'], ['beto', 'chef']); assert.equal(j.comentar('ana', 'quiero explorar').tipo, 'explora'); assert.equal(j.comentar('beto', 'explorar').tipo, 'aviso'); assert.equal(j.volverExpedicion(), null); assert.ok(j.gente()[0].fuera);
+  j.turno += 2; assert.equal(j.volverExpedicion().usuario, 'ana'); j.obra = 104; assert.equal(j.terminarObra().id, 'estufa'); assert.equal(j.obra, 4); assert.equal(j.terminarObra(), null);
+});
+test('48 dentro: se llena, y la pantalla no recibe secretos', () => {
+  const j = nuevo(); for (let i = 0; i < 48; i++) meter(j, ['p' + i, 'chef']); j.comentar('tarde1', 'soy doctor'); j.siguiente(); assert.deepEqual(atender(j, 'entra', 'medico'), { dentro: false, lleno: true });
+  assert.ok(!JSON.stringify([j.gente(), j.estado()]).includes('imitador')); assert.equal(j.necesarios(), 4);
+});
 test('equilibrio de los 30 días', () => {
   const DICE = [['soy mecánico', 'reviso el motor'], ['puedo entrar', 'por favor'], ['traigo comida', 'sí, para todos'], ['hola', ''], ['soy doctora', 'traigo vendas'], ['más dinero', 'tengo mucho'], ['soy chef', 'hago sopa'], ['mi mamá está dentro', 'se llama Rosa'], ['jaja', ''], ['sé cultivar papas', 'en macetas'], ['toco la guitarra', ''], ['soy policía', 'vigilo'], ['tengo frío', 'mucho']];
-  const jugar = (gente, atento) => { let g = 0, e = 0, n = 0, d = 0; for (let k = 0; k < 400; k++) { const j = nuevo(); let q = 0; while (!j.acabo()) {
-    if (gente) j.comentar('u' + q++, 'xx'); const p = j.siguiente(true); let c; if (gente) { const [m, r] = DICE[Math.floor(Math.random() * DICE.length)]; p.motivo = m; let v = pensar(j.caso()); if (v.accion === 'duda') { j.escuchar(); p.respuesta = r; v = pensar(j.caso(true)); } c = v; } else c = pensar(j.caso());
-    e += j.resolver(c).dentro; n++; if (j.tocaRecuento() && gente) { j.abrirRecuento(); const raro = j.elenco.find((x) => /sombra|No |gruñe|reflejo/.test(x.detalle) && x.detalle !== 'Sombra normal'); if (atento && raro) j.comentar('v1', raro.usuario); j.expulsar(); j.recuento(); } }
-    const f = j.terminar(); g += f.gano; d += f.dia; } return { gana: Math.round(g / 4), entra: Math.round(e / n * 100), dias: Math.round(d / 400) }; };
-  const a = jugar(true, true), b = jugar(true, false), c = jugar(false); console.log('chat atento', a, 'chat despistado', b, 'solo vecinos', c);
-  assert.ok(a.gana > b.gana); assert.ok(a.entra > 25 && a.entra < 65); assert.ok(a.gana > 35 && a.gana < 92);
+  const jugar = ({ atento, trabaja, ayuda }) => { let g = 0, e = 0, n = 0, d = 0, q = 0, ne = 0, me = 0, hambre = 0; const K = 200; for (let k = 0; k < K; k++) { const j = nuevo(); while (!j.acabo()) {
+    j.comentar('u' + q++, 'xx'); const p = j.siguiente(), [m, r] = DICE[Math.floor(Math.random() * DICE.length)]; p.motivo = m; let v = pensar(j.caso()); if (v.accion === 'duda') { j.escuchar(); p.respuesta = r; v = pensar(j.caso(true)); }
+    e += j.resolver(v).dentro; n++; for (const x of j.residentes.slice(-4)) if (Math.random() < trabaja) { x.ultima = 0; j.comentar(x.usuario, { medico: 'curar', chef: 'cocinar', obrero: 'reparar', guerra: 'vigilar', campo: 'regar', musica: 'cantar' }[x.oficio]); }
+    if (Math.random() < trabaja && j.residentes.length) j.comentar(j.residentes[0].usuario, 'explorar'); j.volverExpedicion(); j.terminarObra();
+    if (j.tocaEmergencia()) { j.abrirEmergencia(); if (Math.random() < ayuda) j.emergencia.van = 999; j.cerrarEmergencia(); }
+    if (j.tocaRecuento()) { j.abrirRecuento(); const raro = j.elenco.find((x) => /sombra|No |gruñe|reflejo/.test(x.detalle) && x.detalle !== 'Sombra normal'); if (atento && raro) j.comentar('v1', raro.usuario); j.expulsar(); j.recuento(); } }
+    const f = j.terminar(); g += f.gano; d += f.dia; ne += f.necesarios; me += j.mejoras.length; hambre += f.hambre; } return { gana: Math.round(g / K * 100), entra: Math.round(e / n * 100), dia: Math.round(d / K), necesarios: Math.round(ne / K), obras: me / K, hambre: Math.round(hambre / K * 100) }; };
+  const a = jugar({ atento: true, trabaja: .35, ayuda: .85 }), b = jugar({ atento: false, trabaja: .1, ayuda: .4 }), c = jugar({ atento: false, trabaja: 0, ayuda: 0 });
+  console.log(JSON.stringify({ a, b, c })); assert.ok(a.gana > 50 && a.gana < 92); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
 });

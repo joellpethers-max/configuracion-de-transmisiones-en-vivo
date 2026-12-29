@@ -3,7 +3,7 @@ import { crearEscena } from './escena.js';
 import { azar } from './personajes.js';
 const $ = (i) => document.getElementById(i), q = (s) => document.querySelector(s);
 await Promise.all(['40px T', '40px B'].map((f) => document.fonts.load(f))); // los carteles 3D usan estas letras
-const E = crearEscena($('c'));
+const E = crearEscena($('c'), $('b')), B = E.refugio;
 const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / 1920); $('e').style.transform = `scale(${s}) translateX(-50%)`; E.medida(1080 * s); };
 addEventListener('resize', ajustar); ajustar();
 if (location.hash === '#ventana') setTimeout(() => resizeTo(Math.round(innerHeight * 9 / 16) + outerWidth - innerWidth, outerHeight), 800); // ventana propia: justo 9:16
@@ -39,30 +39,44 @@ const voz = (texto, quien, nombre) => {
 
 // ---- Estado permanente ----
 let est = null, regalos = [], fase = 'libre', actual = null, roles = {}, chat = '';
+let palabra = '';
 const CTA = { escucha: '¿LE CREES? ESCRIBE SÍ O NO', juicio: 'EL SARGENTO DECIDE…', apagon: '¡TOCA LA PANTALLA! ¡LIKES PARA LA LUZ!', recuento: '¿QUIÉN ES EL IMITADOR? ESCRIBE SU NOMBRE' };
-const cta = () => { $('ojo').style.opacity = est?.ojos.length && fase === 'fin' ? 1 : 0; pon('cta', CTA[fase] ?? '¿POR QUÉ TE DEJO ENTRAR? ¡ESCRÍBELO!'); };
-const tips = () => [`🚪 ${est.enCola ? `${est.enCola} en la fila: ${est.proximos.map((p) => p.usuario).join(', ')}` : 'No hay fila: ¡te atiendo ya!'}`, '✍️ Dime qué sabes hacer o qué traes', ...(est.reservas < 35 ? ['🥫 ¡Quedan pocas reservas! Traigan comida o agua'] : []), '🔁 ¿Te rechacé? Vuelve con algo mejor', '🍼 Una excusa muy buena también abre la puerta', `❄️ Quien siga fuera el día ${est.dias} no lo cuenta`,
+const cta = () => { $('ojo').style.opacity = est?.ojos.length && fase === 'fin' ? 1 : 0; pon('cta', fase === 'emergencia' ? `¡TODOS ESCRIBAN ${palabra}!` : CTA[fase] ?? '¿POR QUÉ TE DEJO ENTRAR? ¡ESCRÍBELO!'); };
+const tips = () => [`🚪 ${est.enCola ? `${est.enCola} en la fila: ${est.proximos.map((p) => p.usuario).join(', ')}` : 'No hay fila: ¡te atiendo ya!'}`, '✍️ Dime qué sabes hacer o qué traes', `🎯 Para salvarnos hacen falta ${est.meta} personas con oficio: hay ${est.necesarios}`, ...(est.dentro ? ['🛠️ ¿Ya estás dentro? Escribe la tarea de tu sala', '🥾 Desde dentro puedes escribir EXPLORAR'] : []), ...(est.proxima ? [`🏗️ Obra: ${est.proxima} ${Math.floor(est.obra)}%`] : []), ...(est.estrellas.length ? [`⭐ Más trabajadores: ${est.estrellas.join(' · ')}`] : []), ...(est.reservas < 35 ? ['🥫 ¡Quedan pocas reservas! Traigan comida o agua'] : []), '🔁 ¿Te rechacé? Vuelve con algo mejor', '🍼 Una excusa muy buena también abre la puerta', `❄️ Quien siga fuera el día ${est.dias} no lo cuenta`,
   ...regalos.map((r) => `🎁 ${r.monedasMinimas}+ monedas: ${r.texto}`), '➕ Sígueme: +5 puntos y adelantas 3 puestos', ...(est.dentro > 1 ? [`👁️ Recuento en ${est.faltanRecuento} ${est.faltanRecuento === 1 ? 'día' : 'días'}: puede haber un Imitador`] : []), ...(est.top.length ? [`💛 Gracias a ${est.top.join(', ')}`] : []), ...(est.record ? [`🏆 Récord: ${est.record} supervivientes`] : [])];
 let it = 0, tipHasta = 0; setInterval(() => { if (est && performance.now() > tipHasta) { const l = tips(); pon('tip', l[it++ % l.length]); } }, 3200);
 const reloj = () => pon('nn', `DE ${est?.dias ?? 30} · ${chat === 'esperando' ? '🔴 SIN CHAT' : '🟢 CHAT'}`);
 function estado(d) {
   est = d; pon('hora', `DÍA ${d.dia}`); reloj();
-  pon('hum', `DENTRO ${d.dentro}/${d.cupo} · FUERA ${d.fuera}`); $('pu').replaceChildren(...d.puestos.map((p) => { const x = document.createElement('span'); x.textContent = p.icono; x.className = p.quien ? 'si' : ''; return x; }));
-  const f = d.puestos.filter((p) => !p.quien).slice(0, 3), b = document.createElement('b'); b.textContent = f.length ? 'SE BUSCA: ' : 'TRIPULACIÓN COMPLETA: '; $('busca').replaceChildren(b, f.length ? f.map((p) => `${p.icono} ${p.nombre}`).join('   ') : 'solo entra gente genial');
+  pon('hum', `DENTRO ${d.dentro} · CON OFICIO ${d.necesarios}/${d.meta}`); $('pu').replaceChildren(...d.puestos.map((p) => { const x = document.createElement('span'); const n = document.createElement('i'); n.textContent = `${p.hay}/${p.cupo}`; x.append(p.icono, n); x.className = p.hay >= p.cupo ? 'si' : p.hay ? 'me' : ''; return x; }));
+  const f = d.puestos.filter((p) => p.hay < p.cupo).sort((a, b) => a.hay - b.hay).slice(0, 3), b = document.createElement('b'); b.textContent = f.length ? 'SE BUSCA: ' : 'TRIPULACIÓN COMPLETA: '; $('busca').replaceChildren(b, f.length ? f.map((p) => `${p.icono} ${p.nombre}`).join('   ') : 'solo entra gente genial');
   pon('fr', `${d.reservas}%`); pon('frt', '🥫 RESERVAS'); $('rec').className = d.reservas < 25 ? 'mal' : d.reservas < 50 ? 'po' : '';
-  $('ol').replaceChildren(...d.ojos.map((o, i) => { const p = document.createElement('p'), s = document.createElement('span'), n = document.createElement('i'); n.style.fontStyle = 'normal'; s.textContent = `${i + 1}. ${o.usuario}`; n.textContent = o.puntos; p.append(s, n); return p; })); E.cola(d.proximos); cta();
+  $('ol').replaceChildren(...d.ojos.map((o, i) => { const p = document.createElement('p'), s = document.createElement('span'), n = document.createElement('i'); n.style.fontStyle = 'normal'; s.textContent = `${i + 1}. ${o.usuario}`; n.textContent = o.puntos; p.append(s, n); return p; })); E.cola(d.proximos); B.estado(d); cta();
 }
 function cuenta(i, s) { const x = $(i); x.getAnimations().forEach((a) => a.cancel()); x.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: s * 1000, fill: 'forwards' }); }
 let ta, tg; const avisar = (t) => { q('#avi span').textContent = t; on('avi'); clearTimeout(ta); ta = setTimeout(() => on('avi', false), 2800); };
-const grande = (a, b = '', rojo = false, ms = 0) => { q('#gran .t').textContent = a; q('#gran p').textContent = b; $('gran').classList.toggle('rojo', rojo); on('gran'); clearTimeout(tg); if (ms) tg = setTimeout(() => on('gran', false), ms); };
-const limpiar = () => { ['carta', 'dial', 'oye', 'jui', 'ap', 'gran', 'sello'].forEach((i) => on(i, false)); $('nombres').replaceChildren(); $('nombres').style.opacity = 1; E.habla(null); };
+const grande = (a, b = '', rojo = false, ms = 0) => { q('#gran .t').textContent = a; q('#gran .t').style.fontSize = `${Math.min(104, Math.round(1400 / a.length))}px`; q('#gran p').textContent = b; $('gran').classList.toggle('rojo', rojo); on('gran'); clearTimeout(tg); if (ms) tg = setTimeout(() => on('gran', false), ms); };
+const limpiar = () => { ['carta', 'dial', 'oye', 'jui', 'ap', 'gran', 'sello'].forEach((i) => on(i, false)); $('nombres').replaceChildren(); $('nombres').style.opacity = 1; E.habla(null); $('ap').style.top = ''; B.salir(); };
 const marca = (n) => [...$('nombres').children].find((e) => e.dataset.n === n);
 E.alPintar = () => { if (fase !== 'recuento') return; for (const [n, x, y, ve] of E.elenco()) { const b = marca(n); if (b) { b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; b.style.opacity = ve ? 1 : .8; } } };
 E.alCatapulta = () => { tono(180, 0, .7, 'sine', .25, 1500); tono(2600, .85, .5, 'sine', .05); };
 
 const HACER = {
-  inicio(d) { regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; E.noche(); estado(d); },
+  inicio(d) { regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; E.noche(); B.salas(d.salas); B.gente(d.lista); estado(d); },
   estado,
+  gente(d) { B.gente(d.lista); },
+  refugio() { limpiar(); fase = 'libre'; cta(); B.ver(); },
+  instala(d) { limpiar(); fase = 'libre'; cta(); B.ver(d.oficio); grande(d.sala, `${d.usuario}, ${d.aprendiz ? `aprende el oficio: escribe ${d.verbo} 3 veces` : `tu tarea: escribe ${d.verbo}`}`); notas([523, 659, 784], .1); },
+  tarea(d) { B.trabaja(d.usuario, d.aprendio ? '🎓 ¡Aprendió!' : '🥫 +1'); tono(700 + Math.min(12, d.hechas) * 30, 0, .09, 'triangle', .05); },
+  ayuda(d) { B.trabaja(d.usuario, `¡${palabra}!`); tono(880, 0, .06, 'square', .03); },
+  burbuja(d) { B.habla(d.usuario, d.texto); },
+  voz({ texto }) { voz(texto, 'sargento'); },
+  emergencia(d) { limpiar(); fase = 'emergencia'; palabra = d.palabra; cta(); B.ver(d.oficio); B.alarma(d); grande(d.titulo, d.ayuda ? `${d.ayuda} de la sala ya ayudan. ¡Escriban ${d.palabra}!` : `¡Nadie atiende la sala! Escriban ${d.palabra}`, true); $('ap').style.top = '1130px'; on('ap'); HACER.emergenciaVa(d); cuenta('ar', d.segundos); susto(); },
+  emergenciaVa(d) { q('#ap .b i').style.transform = `scaleX(${Math.min(1, d.van / d.meta)})`; q('#ap .b span').textContent = `${palabra}  ${Math.min(d.van, d.meta)} / ${d.meta}`; },
+  finEmergencia(d) { on('ap', false); fase = 'libre'; cta(); B.alarma(null); if (d.exito) { B.fiesta(); grande('¡SALVADOS!', d.texto + (d.heroe ? ` 🏅 ${d.heroe}` : '')); notas([392, 523, 659, 784], .1, .25); } else { grande('¡DESASTRE!', `${d.texto} −10 de reservas`, true); susto(); } },
+  explora(d) { B.habla(d.usuario, '🥾 ¡Me voy!'); notas([294, 392, 523], .12); },
+  vuelve(d) { limpiar(); fase = 'libre'; cta(); B.ver(d.oficio); if (d.suma > 0) B.fiesta(); grande('EXPEDICIÓN', `${d.usuario} ${d.texto}${d.suma ? `. ${d.suma > 0 ? '+' : '−'}${Math.abs(d.suma)} de reservas` : ''}`, d.suma < 0); d.suma > 0 ? notas([523, 659, 784, 1047], .1) : notas([330, 294, 247], .16); },
+  mejora(d) { limpiar(); fase = 'libre'; cta(); B.ver(d.oficio); B.fiesta(); grande('¡OBRA LISTA!', `${d.icono} ${d.nombre}: ${d.efecto.toLowerCase()}`); notas([392, 523, 659, 784, 1047], .12, .3); },
   novedades({ lista }) { pon('tip', lista.at(-1)); tipHasta = performance.now() + 2600; tono(1320, 0, .09, 'sine', .04); },
   llama() { limpiar(); fase = 'libre'; cta(); },
   llega({ persona: p }) { limpiar(); fase = 'turno'; actual = p; E.llega(p); pon('num', `${p.vecino ? 'PASABA POR AQUÍ' : p.intento > 1 ? `INTENTO ${p.intento}` : 'PIDE ENTRAR'} · Nº ${p.numero}`); pon('nom', p.usuario); pon('mot', `«${p.motivo}»`); $('fila').style.display = p.bonus || p.adelantados ? '' : 'none'; pon('fila', p.bonus ? `🎁 +${p.bonus} PUNTOS` : `ADELANTÓ ${p.adelantados}`); setTimeout(() => { E.foto($('foto')); on('carta'); notas([294, 440], .13); }, 500); for (let i = 0; i < 5; i++) tono(120, i * .2, .06, 'square', .03, 70); cta(); },
@@ -85,7 +99,7 @@ const HACER = {
   recuentoVerdad(d) { $('nombres').style.opacity = 1; E.verdad(d); for (const b of $('nombres').children) { b.querySelector('small')?.remove(); b.querySelector('em')?.remove(); const t = b.firstChild; if (d.imitadores.includes(b.dataset.n)) { b.className = 'im'; t.textContent = `👁️ ${b.dataset.n}`; } else if (d.perdidos.includes(b.dataset.n)) { b.className = 'pe'; t.textContent = `Falta ${b.dataset.n}`; } }
     const n = d.imitadores.length + d.intrusos, f = d.perdidos.length; if (n) { grande(n === 1 ? '¡HABÍA UN IMITADOR!' : `¡${n} IMITADORES!`, (f === 1 ? `Desapareció ${d.perdidos[0]}.` : f ? `Desaparecieron ${d.perdidos.join(' y ')}.` : 'No se llevó a nadie.') + ` Robó ${d.robado} de reservas.`, true); susto(); } else { grande('¡TODOS HUMANOS!', `Siguen los ${d.quedan} a salvo`); notas([523, 659, 784, 1047], .12, .3); } },
   finRecuento() { limpiar(); fase = 'libre'; E.finRecuento(); cta(); },
-  final(d) { limpiar(); fase = 'fin'; E.amanece(d.gano, d.residentes); const o = d.ojos[0], l = d.residentes; grande(d.gano ? '¡A SALVO!' : 'NO LLEGARON…', (d.gano ? `30 días. Sobreviven ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` y ${l.length - 6} más` : ''}. ${d.fuera} se quedaron en la nieve.` : `Sin reservas el día ${d.dia}. Faltó gente útil. ¡Otra vez!`) + (o ? ` 👁️ Mejor ojo: ${o.usuario}` : ''), !d.gano); d.gano ? notas([392, 523, 659, 784, 1047, 784, 1047], .17, .5) : notas([330, 311, 294, 220], .35, .7, 'triangle', .12); cta(); },
+  final(d) { limpiar(); fase = 'fin'; E.amanece(d.gano, d.residentes); const o = d.ojos[0], l = d.residentes; grande(d.gano ? '¡A SALVO!' : 'NO LLEGARON…', (d.gano ? `¡30 días! Sobreviven ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` y ${l.length - 6} más` : ''}. ${d.fuera} se quedaron en la nieve.` : (d.hambre ? `Sin reservas el día ${d.dia}. ¡Más tareas y más comida!` : `Había ${d.necesarios} personas con oficio y hacían falta ${d.meta}.`)) + (o ? ` 👁️ Mejor ojo: ${o.usuario}` : ''), !d.gano); d.gano ? notas([392, 523, 659, 784, 1047, 784, 1047], .17, .5) : notas([330, 311, 294, 220], .35, .7, 'triangle', .12); cta(); },
   nuevoInvierno(d) { limpiar(); fase = 'libre'; E.noche(); grande(`INVIERNO ${d.invierno}`, '30 días de nieve y el refugio vacío. ¿Quién entra?', false, 3000); cta(); },
   latido(d) { chat = d.chat; reloj(); },
 };

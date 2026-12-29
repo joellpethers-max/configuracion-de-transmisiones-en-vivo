@@ -229,6 +229,7 @@ export function animar(p, t, dt) {
   if (m === 'llora') { A[0] = B[0] = -1.9; A[1] = B[1] = -.12; A[2] = B[2] = 1.35; M.hx = .3 + sin(t * 13) * .05; M.cx = .16; M.cy -= .05 + abs(sin(t * 6)) * .02; }
   if (m === 'pataleta' || m === 'vuela') { const q = m === 'vuela' ? 26 : 17; A[1] = B[1] = 2.2; A[0] = sin(t * q) * .8; B[0] = -sin(t * q) * .8; M.l = [sin(t * q) * .8, -sin(t * q) * .8]; M.b = [.6, .6]; }
   if (m === 'imitador') { M.hx = -.16; M.hz = .55 + sin(t * 2) * .1 + (sin(t * 7) > .93 ? .4 : 0); M.hy = sin(t * 1.3) * .2; A[1] = B[1] = .55; A[0] = B[0] = -.5; A[2] = B[2] = 1.3; M.cx = .12; M.cy += .1; }
+  if (m === 'trabaja') { const q = p.pose; A[0] = -.75; A[2] = 1.25; B[0] = q ? -1.75 : -.85; B[2] = q ? .55 : 1.15; B[1] = .2; M.hx = q ? .02 : .16; M.hz = q ? .07 : -.06; M.cx = q ? 0 : .08; M.cz = q ? .04 : -.03; }
   if (m === 'dormido') { M.hx = .28 + sin(f * 1.6) * .04; M.hz = .15; }
   if (m === 'sargento') { A[0] = -.3; A[2] = .95; A[1] = .12; B[0] = -.3; B[2] = .9; B[1] = .12; M.cy = .62; if (hab) { A[0] = -.45 + sin(t * 5) * .25; A[1] = .75; A[2] = 1.1 + sin(t * 7) * .35; B[0] = -.35 + sin(t * 3.1) * .12; }
     if (p.golpe > 0) { p.golpe -= dt; const g = p.golpe; B[0] = g > .55 ? -2.7 : -.5; B[2] = g > .55 ? 1 : .35; M.cx = g > .55 ? -.12 : .22; M.hx = g > .55 ? -.15 : .22; } if (p.animo === 'sospecha') { M.cx = .2; M.hx = -.05; } }

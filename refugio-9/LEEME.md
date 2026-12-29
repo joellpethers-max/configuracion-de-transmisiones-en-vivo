@@ -5,13 +5,29 @@ Quedan 30 días de nieve y quien siga fuera no lo cuenta. La gente del chat pide
 ## Cómo se juega
 1. El espectador escribe por qué debería entrar: qué sabe hacer, qué trae o qué le pasa. Sale su muñeco con el nombre que se ve en el chat y el juego lee su comentario en voz alta.
 2. El sargento le contesta. Si duda o desconfía, pregunta, y la persona tiene 13 segundos para responder en el chat. Los demás opinan **sí** o **no**. Quien contesta tarde pasa el siguiente.
-3. El sargento puntúa de 0 a 100. Con 62 o más, entra. Se fija en los puestos que faltan (medicina, cocina, reparación, defensa, cultivo y ánimo), en lo que traen, en las excusas y en si cambian de versión.
-4. Cada persona atendida es **un día**. Cada día se gastan **reservas**; las suben la gente útil y quien trae comida, agua o medicinas. Si llegan a cero, se acaba.
-5. **Recuento** cada 6 días: uno puede ser un Imitador. El chat escribe el **nombre** de quien sospecha y el más acusado sale. Un Imitador descubierto devuelve comida; uno que se quede roba reservas y se lleva a alguien.
-6. **Apagón** los días 9 y 21: el chat llena una barra de likes o se cuela una criatura.
-7. El día 30 salen los nombres de los supervivientes y empieza otro invierno.
+3. El sargento puntúa de 0 a 100. Con 64 o más, entra. Se fija en los puestos que faltan, en lo que traen, en las excusas y en si cambian de versión.
+4. Cada dos personas atendidas pasa **un día**. **Para salvarse hacen falta 16 personas con oficio el día 30** y que las reservas no lleguen a cero. Caben 48 personas, hasta 4 plazas necesarias por oficio.
 
-El juego reacciona a los comentarios reales. Si nadie escribe, el sargento llama a la gente y, tras 75 segundos en silencio, aparece **un** personaje simulado. Quién es Imitador se sortea: no depende de lo que escriba la persona.
+## Dentro del búnker
+Quien entra va a su sala y se le ve trabajar. Para trabajar escribe su tarea en el chat:
+
+| Sala | Escribe |
+|---|---|
+| Enfermería | CURAR |
+| Cocina | COCINAR |
+| Taller | REPARAR |
+| Guardia | VIGILAR |
+| Huerto | REGAR |
+| Salón | CANTAR |
+
+- Cada tarea sube las **reservas** y hace avanzar la **obra**. Se puede repetir cada 8 segundos.
+- Quien entró sin oficio es **aprendiz**: después de 3 tareas ya cuenta como persona necesaria.
+- **EXPLORAR**: sale a la nieve y vuelve dos turnos después con comida, con nada o corriendo de un alce.
+- **Obras**, en este orden: estufa grande, invernadero, almacén de emergencia y torre de radio. Cada una da una ventaja.
+- **Emergencias** cada 7 turnos: fuego, generador, gripe, lobos, helada o tristeza. **Todo el chat** ayuda escribiendo la palabra que sale en pantalla; también cuentan los likes y los regalos. A veces es un **apagón**, que se arregla con likes.
+- **Recuento** cada 5 días: uno puede ser un Imitador. El chat escribe el **nombre** de quien sospecha y el más acusado sale. Descubrirlo devuelve comida; si se queda, roba reservas y se lleva a alguien.
+
+El juego reacciona a los comentarios reales. Si nadie nuevo pide entrar, se ve a la gente trabajando, el sargento llama a los demás y, como mucho una vez por minuto, aparece **un** personaje simulado. Quién es Imitador se sortea: no depende de lo que escriba la persona.
 
 | Regalo | Efecto |
 |---|---|
@@ -31,7 +47,7 @@ El juego reacciona a los comentarios reales. Si nadie escribe, el sargento llama
 6. Inicia el directo. El juego se conecta solo; lo intenta cada 15 segundos.
 
 ## Ajustes y moderación
-- Tiempos, dificultad, regalos y palabras prohibidas: `config.json`. Para que entre menos gente, sube `notaMinima`.
+- Tiempos, dificultad, regalos y palabras prohibidas: `config.json`. Para que entre menos gente, sube `notaMinima`. Para que sea más fácil ganar, baja `genteNecesaria` o `gastoPorDia`.
 - Frases, oficios, objetos y excusas que entiende el sargento: `contenido.js`.
 - Para expulsar a alguien, escribe `bloquear nombre` en la ventana negra.
 - Arriba a la izquierda pone 🟢 CHAT cuando está conectado al directo. Si algo falla, mira `registro.txt`.

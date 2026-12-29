@@ -18,6 +18,37 @@ export const OFICIOS = {
   musica: { nombre: 'Ánimo', icono: '🎵', re: /music|\bcant(o|ar|ante|autor)|bail(o|ar|arin)|guitarra|\bdj\b|acordeon|chiste|payas|humorist|comediant|\brap(eo|ero|ear)?\b|piano|bateria de|\bmag(ia|o)\b|profe|maestr[oa]|cuento(s| historias)|actor|actriz|streamer|tiktoker|futbolist|psic/,
     si: ['Ánimo. Treinta días sin reír matan más que el frío.', 'Alguien que entretiene. Chispa ya se sabe todos mis chistes.'], duda: ['Cuénteme un chiste. Si me río, ya veremos.', '¿Cómo anima a doce personas a oscuras?'] },
 };
+// Dentro del refugio: la sala de cada puesto y la palabra con la que se trabaja
+export const SALAS = {
+  medico: { sala: 'ENFERMERÍA', verbo: 'CURAR', re: /\bcur(a|o|ar|ando|emos)\b/ },
+  chef: { sala: 'COCINA', verbo: 'COCINAR', re: /\bcocin(a|o|ar|ando|emos)\b/ },
+  obrero: { sala: 'TALLER', verbo: 'REPARAR', re: /\brepar(a|o|ar|ando|emos)\b|\barregl(a|o|ar|ando)\b/ },
+  guerra: { sala: 'GUARDIA', verbo: 'VIGILAR', re: /\bvigil(a|o|ar|ando|emos)\b/ },
+  campo: { sala: 'HUERTO', verbo: 'REGAR', re: /\br(e|ie)g(a|o|ar|ando|uemos)\b/ },
+  musica: { sala: 'SALÓN', verbo: 'CANTAR', re: /\bcant(a|o|ar|ando|emos)\b/ },
+};
+export const EXPLORAR = /\bexplor(a|o|ar|ando|emos)\b/;
+// Emergencias: todo el chat ayuda escribiendo la palabra
+export const EMERGENCIAS = [
+  { oficio: 'chef', icono: '🔥', titulo: '¡FUEGO EN LA COCINA!', palabra: 'AGUA', re: /agua/, bien: 'Fuego apagado. La sopa sabe a humo.', mal: 'Se quemó media despensa.' },
+  { oficio: 'obrero', icono: '⚡', titulo: '¡FALLA EL GENERADOR!', palabra: 'REPARAR', re: /repar|arregl/, bien: 'El generador ronronea otra vez.', mal: 'Una noche entera sin calefacción.' },
+  { oficio: 'medico', icono: '🤧', titulo: '¡EPIDEMIA DE GRIPE!', palabra: 'CURAR', re: /\bcur/, bien: 'Todos sanos. Bueno, casi todos.', mal: 'Se acabaron las medicinas.' },
+  { oficio: 'guerra', icono: '🐺', titulo: '¡LOBOS EN LA VALLA!', palabra: 'FUERA', re: /fuera|vigil/, bien: 'Los lobos se fueron. Uno saludó.', mal: 'Los lobos se llevaron la carne.' },
+  { oficio: 'campo', icono: '❄️', titulo: '¡SE HIELA EL HUERTO!', palabra: 'CALOR', re: /calor|\breg|\brieg/, bien: 'Los tomates siguen vivos.', mal: 'Adiós a la cosecha.' },
+  { oficio: 'musica', icono: '😭', titulo: '¡TODOS ESTÁN TRISTES!', palabra: 'CANTAR', re: /cant|jaja|anim/, bien: 'Hasta el sargento movió el bigote.', mal: 'Comieron chocolate por pena. Todo.' },
+];
+// Obras: se terminan en este orden con el trabajo de todos
+export const MEJORAS = [
+  { id: 'estufa', oficio: 'chef', icono: '♨️', nombre: 'ESTUFA GRANDE', efecto: 'Se gastan menos reservas' },
+  { id: 'invernadero', oficio: 'campo', icono: '🍅', nombre: 'INVERNADERO', efecto: '+4 de reservas cada día' },
+  { id: 'botiquin', oficio: 'medico', icono: '🧰', nombre: 'ALMACÉN DE EMERGENCIA', efecto: 'Las emergencias son más fáciles' },
+  { id: 'radio', oficio: 'guerra', icono: '📡', nombre: 'TORRE DE RADIO', efecto: 'Las expediciones siempre traen algo' },
+];
+export const EXPEDICION = {
+  bien: ['volvió con un trineo lleno de latas', 'encontró una tienda abandonada', 'trajo leña, mantas y un pavo confundido'],
+  nada: ['volvió con nieve. Mucha nieve', 'solo encontró un guante'],
+  mal: ['perdió la mochila huyendo de un alce'],
+};
 export const nombres = (lista) => lista.map((o) => OFICIOS[o].nombre.toLowerCase()).join(lista.length === 2 ? ' o ' : ', ');
 
 // Cosas que la gente dice que trae. o: puesto al que ayuda; v: puntos; r: reservas que suma al entrar
@@ -79,6 +110,9 @@ export const DETALLES = {
 export const VECINOS = [
   ['Don Ramón', 'vengo por el pan, siempre vengo por el pan'], ['Abuela Lola', 'traigo empanadas para todos y sé cocinar con nada'], ['El cartero', 'tengo una carta para alguien de ahí dentro'], ['Capitán Remo', 'busco un sitio seco para mi barca'],
   ['El fontanero', 'arreglo tuberías hasta dormido y traigo herramientas'], ['Doctora Inés', 'soy doctora, curo resfriados y traigo vendas'], ['Primo Nacho', 'soy muy bueno durmiendo'], ['Rosa', 'sé sembrar tomates con poca luz y traigo semillas'],
+  ['Tía Carmen', 'soy enfermera jubilada y traigo un botiquín'], ['Mecánico Paco', 'soy mecánico y arreglo generadores'], ['Panadera Lupe', 'soy panadera y traigo harina y pan'], ['Guardabosques Leo', 'soy cazador y sé vigilar la valla'],
+  ['Granjero Tito', 'soy granjero y traigo gallinas'], ['Payaso Pipo', 'cuento chistes y hago reír hasta a los lobos'], ['Vendedor Max', 'vendo de todo menos comida'], ['Don Gruñón', 'no traigo nada y no pienso ayudar'],
+  ['Abuelo Memo', 'cuento historias y sé sembrar papas'], ['La vecina', 'solo vengo a mirar'], ['Electricista Nora', 'soy electricista y traigo baterías'], ['Profe Elsa', 'soy profesora y canto con los niños'],
   ['El influencer', 'traigo muchos seguidores pero ningún abrigo'], ['Bombera Sol', 'soy bombera y vigilo de noche'], ['Don Anselmo', 'mi suegra me echó de casa'], ['Beto', 'toco el acordeón y sé doce canciones'],
 ];
 export const LLAMADAS = {
