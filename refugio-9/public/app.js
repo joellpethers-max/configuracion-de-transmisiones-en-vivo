@@ -6,6 +6,7 @@ await Promise.all(['40px T', '40px B'].map((f) => document.fonts.load(f))); // l
 const E = crearEscena($('c'));
 const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / 1920); $('e').style.transform = `scale(${s}) translateX(-50%)`; E.medida(1080 * s); };
 addEventListener('resize', ajustar); ajustar();
+if (location.hash === '#ventana') setTimeout(() => resizeTo(Math.round(innerHeight * 9 / 16) + outerWidth - innerWidth, outerHeight), 800); // ventana propia: justo 9:16
 const on = (i, v = true) => $(i).classList.toggle('on', v), pon = (i, t) => { $(i).textContent = t; };
 
 // ---- Sonido: un clic en la página lo activa (lo exige el navegador) ----

@@ -4,6 +4,7 @@ const $ = (i) => document.getElementById(i), q = (s) => document.querySelector(s
 const E = crearEscena($('c'));
 const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / 1920); $('e').style.transform = `scale(${s}) translateX(-50%)`; E.medida(1080 * s); };
 addEventListener('resize', ajustar); ajustar();
+if (location.hash === '#ventana') setTimeout(() => resizeTo(Math.round(innerHeight * 9 / 16) + outerWidth - innerWidth, outerHeight), 800); // ventana propia: justo 9:16
 const on = (i, v = true) => $(i).classList.toggle('on', v);
 
 // ---- Sonido: un clic en la pagina lo activa (lo exige el navegador) ----
