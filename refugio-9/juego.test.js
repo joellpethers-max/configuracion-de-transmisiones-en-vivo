@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
 import { pensar, analizar } from './cerebro.js';
-import { EMERGENCIAS } from './contenido.js';
+import { EMERGENCIAS, COLECTAS, limpio } from './contenido.js';
 import { crearMision } from './misiones.js';
 import { nombre } from './tiktok.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url), 'utf8')), TODOS = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
@@ -88,7 +88,7 @@ test('emergencia: ayuda todo el chat, con tope por persona', () => {
   const j = nuevo(); meter(j, ['ana', 'chef']); const e = j.abrirEmergencia(), v = e.van;
   j.comentar('ana', e.palabra); assert.equal(e.van, v + 2); for (let i = 0; i < 9; i++) j.comentar('fuera1', e.palabra); assert.equal(e.van, v + 8); j.gustar(16); assert.equal(e.van, v + 10); assert.equal(j.cola.length, 0);
   e.van = e.meta; const r = j.cerrarEmergencia(); assert.ok(r.exito); assert.equal(r.heroe, 'fuera1');
-  for (const x of EMERGENCIAS) assert.ok(x.re.test(x.palabra.toLowerCase()), x.palabra);
+  for (const x of [...EMERGENCIAS, ...COLECTAS]) assert.ok(x.re.test(limpio(x.palabra)), x.palabra);
 });
 test('misiones: siempre tienen solución y premian dentro y fuera', () => {
   for (let i = 0; i < 4000; i++) { const m = crearMision(); assert.ok(m.ok(`es ${m.respuesta}!`), m.reto + m.respuesta); assert.ok(!m.ok('hola que tal') && m.reto.length < 110, m.reto); }
@@ -106,19 +106,30 @@ test('expediciones y obras', () => {
   const j = nuevo(); meter(j, ['ana', 'guerra'], ['beto', 'chef']); assert.equal(j.comentar('ana', 'quiero explorar').tipo, 'explora'); assert.equal(j.comentar('beto', 'explorar').tipo, 'aviso'); assert.equal(j.volverExpedicion(), null); assert.ok(j.gente()[0].fuera);
   j.turno += 2; assert.equal(j.volverExpedicion().usuario, 'ana'); j.obra = 104; assert.equal(j.terminarObra().id, 'estufa'); assert.equal(j.obra, 4); assert.equal(j.terminarObra(), null);
 });
-test('48 dentro: se llena, y la pantalla no recibe secretos', () => {
-  const j = nuevo(); for (let i = 0; i < 48; i++) meter(j, ['p' + i, 'chef']); j.comentar('tarde1', 'soy doctor'); j.siguiente(); assert.deepEqual(atender(j, 'entra', 'medico'), { dentro: false, lleno: true });
-  assert.ok(!JSON.stringify([j.gente(), j.estado()]).includes('imitador')); assert.equal(j.necesarios(), 4);
+test('colecta: los regalos llenan mucho, pero también se completa gratis', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', null]); let c = j.abrirColecta(); j.regalo('beto', 1); assert.equal(c.van, 5); assert.ok(!j.residentes[1].aprendiz); j.gustar(16); assert.equal(c.van, 7); j.comentar('fuera1', c.palabra); assert.equal(c.van, 8);
+  c.van = c.meta; j.reservas = 50; const r = j.cerrarEmergencia(); assert.deepEqual([r.exito, r.heroe, j.reservas], [true, 'beto', 62]); j.abrirColecta(); j.cerrarEmergencia(); assert.equal(j.reservas, 62);
+});
+test('grupo en la puerta: nadie entra sin permiso del sargento', () => {
+  const j = nuevo(); for (let i = 0; i < 8; i++) j.comentar('g' + i, i % 2 ? 'hola' : 'soy chef'); assert.ok(j.tocaGrupo()); const g = j.siguienteGrupo(); assert.equal(g.length, 6); assert.equal(j.residentes.length, 0); assert.equal(j.cola.length, 2);
+  assert.equal(j.comentar('g0', 'no, hago sopa').tipo, 'grupo'); j.regalo('g1', 1); assert.equal(g[1].bonus, 15); assert.equal(j.cola.length, 2);
+  j.resolver(pensar({ ...j.caso(true, g[0]), aFavor: 6 }), g[0]); assert.deepEqual(j.residentes.map((p) => p.usuario), ['g0']); assert.equal(j.comentar('g0', 'gracias'), null);
+  for (const p of g.slice(1)) j.resolver({ accion: 'fuera' }, p); j.cerrarGrupo(); assert.equal(j.residentes.length, 1); assert.equal(j.turno, 1); assert.equal(j.fuera, 5); assert.ok(!j.tocaGrupo());
+});
+test('120 dentro, 20 por sala: se llena, y la pantalla no recibe secretos', () => {
+  const j = nuevo(); for (let i = 0; i < 120; i++) meter(j, ['p' + i, 'chef']); j.comentar('tarde1', 'soy doctor'); j.siguiente(); assert.deepEqual(atender(j, 'entra', 'medico'), { dentro: false, lleno: true });
+  assert.ok(!JSON.stringify([j.gente(), j.estado()]).includes('imitador')); for (const o of TODOS) assert.equal(j.residentes.filter((p) => p.oficio === o).length, 20); assert.equal(j.puestos().find((p) => p.oficio === 'chef').hay, 20);
 });
 test('equilibrio de los 30 días', () => {
   const DICE = [['soy mecánico', 'reviso el motor'], ['puedo entrar', 'por favor'], ['traigo comida', 'sí, para todos'], ['hola', ''], ['soy doctora', 'traigo vendas'], ['más dinero', 'tengo mucho'], ['soy chef', 'hago sopa'], ['mi mamá está dentro', 'se llama Rosa'], ['jaja', ''], ['sé cultivar papas', 'en macetas'], ['toco la guitarra', ''], ['soy policía', 'vigilo'], ['tengo frío', 'mucho']];
-  const jugar = ({ atento, trabaja, ayuda }) => { let g = 0, e = 0, n = 0, d = 0, q = 0, ne = 0, me = 0, hambre = 0; const K = 200; for (let k = 0; k < K; k++) { const j = nuevo(); while (!j.acabo()) {
-    j.comentar('u' + q++, 'xx'); const p = j.siguiente(), [m, r] = DICE[Math.floor(Math.random() * DICE.length)]; p.motivo = m; let v = pensar(j.caso()); if (v.accion === 'duda') { j.escuchar(); p.respuesta = r; v = pensar(j.caso(true)); }
-    e += j.resolver(v).dentro; n++; for (const x of j.residentes.slice(-4)) if (Math.random() < trabaja) { x.ultima = 0; j.comentar(x.usuario, { medico: 'curar', chef: 'cocinar', obrero: 'reparar', guerra: 'vigilar', campo: 'regar', musica: 'cantar' }[x.oficio]); }
+  const jugar = ({ atento, trabaja, ayuda, fila = false }) => { let g = 0, e = 0, n = 0, d = 0, q = 0, ne = 0, me = 0, hambre = 0, den = 0; const K = 200; for (let k = 0; k < K; k++) { const j = nuevo(); while (!j.acabo()) {
+    if (fila && j.turno % 4) { for (let i = 0; i < 6; i++) j.comentar('u' + q++, 'soy yo'); for (const p of j.siguienteGrupo()) { [p.motivo, p.respuesta] = DICE[Math.floor(Math.random() * DICE.length)]; e += j.resolver(pensar(j.caso(true, p)), p).dentro; n++; } j.cerrarGrupo(); }
+    else { j.comentar('u' + q++, 'xx'); const p = j.siguiente(), [m, r] = DICE[Math.floor(Math.random() * DICE.length)]; p.motivo = m; let v = pensar(j.caso()); if (v.accion === 'duda') { j.escuchar(); p.respuesta = r; v = pensar(j.caso(true)); }
+    e += j.resolver(v).dentro; n++; } for (const x of j.residentes.slice(-4)) if (Math.random() < trabaja) { x.ultima = 0; j.comentar(x.usuario, { medico: 'curar', chef: 'cocinar', obrero: 'reparar', guerra: 'vigilar', campo: 'regar', musica: 'cantar' }[x.oficio]); }
     if (Math.random() < trabaja && j.residentes.length) j.comentar(j.residentes[0].usuario, 'explorar'); j.volverExpedicion(); j.terminarObra();
     if (j.tocaEmergencia()) { j.abrirEmergencia(); if (Math.random() < ayuda) j.emergencia.van = 999; j.cerrarEmergencia(); }
     if (j.tocaRecuento()) { j.abrirRecuento(); const raro = j.elenco.find((x) => /sombra|No |gruñe|reflejo/.test(x.detalle) && x.detalle !== 'Sombra normal'); if (atento && raro) j.comentar('v1', raro.usuario); j.expulsar(); j.recuento(); } }
-    const f = j.terminar(); g += f.gano; d += f.dia; ne += f.necesarios; me += j.mejoras.length; hambre += f.hambre; } return { gana: Math.round(g / K * 100), entra: Math.round(e / n * 100), dia: Math.round(d / K), necesarios: Math.round(ne / K), obras: me / K, hambre: Math.round(hambre / K * 100) }; };
-  const a = jugar({ atento: true, trabaja: .35, ayuda: .85 }), b = jugar({ atento: false, trabaja: .1, ayuda: .4 }), c = jugar({ atento: false, trabaja: 0, ayuda: 0 });
-  console.log(JSON.stringify({ a, b, c })); assert.ok(a.gana > 50 && a.gana < 92); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
+    const f = j.terminar(); g += f.gano; d += f.dia; ne += f.necesarios; me += j.mejoras.length; hambre += f.hambre; den += f.dentro; } return { gana: Math.round(g / K * 100), entra: Math.round(e / n * 100), dia: Math.round(d / K), necesarios: Math.round(ne / K), obras: me / K, dentro: Math.round(den / K), hambre: Math.round(hambre / K * 100) }; };
+  const a = jugar({ atento: true, trabaja: .35, ayuda: .85 }), b = jugar({ atento: false, trabaja: .1, ayuda: .4 }), c = jugar({ atento: false, trabaja: 0, ayuda: 0 }), lleno = jugar({ atento: true, trabaja: .35, ayuda: .85, fila: true });
+  console.log(JSON.stringify({ a, b, c, lleno })); assert.ok(lleno.dentro > 70 && lleno.gana > 50); assert.ok(a.gana > 50 && a.gana < 92); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
 });

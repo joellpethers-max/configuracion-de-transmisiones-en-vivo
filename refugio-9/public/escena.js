@@ -76,13 +76,13 @@ export function crearEscena(canvas, lienzoRefugio) {
   const crear = (n, m) => { const p = crearVisitante(n, m); p.sombra = disco2(p.g, 0, .03, .62, .5, .02); return p; };
 
   // ---- Reparto y acciones ----
-  let visita = null, fila = [], elenco = [], t = 0, sacude = 0, alarma = 0, abre = 0, metaAbre = 0, corte = 1, metaCorte = 1, plano = 'dos', enfoque = 0, resorte = 0;
+  let visita = null, grupo = [], fila = [], elenco = [], t = 0, sacude = 0, alarma = 0, abre = 0, metaAbre = 0, corte = 1, metaCorte = 1, plano = 'dos', enfoque = 0, resorte = 0;
   const tareas = new Set(); // animaciones con duración: f(0..1)
   const mover = (seg, f) => new Promise((ok) => tareas.add({ t: 0, seg, f, ok }));
   const quitar = (p) => { p.g.removeFromParent();  soltar(p.g); p.piel.dispose(); p.brillo.dispose(); };
   const lugarFila = (i) => [1.95 + i * .55, -.55 - i * .8];
   async function caminar(p, x, z, seg, final) { const a = p.g.position.clone(), r = Math.atan2(x - a.x, z - a.z); p.modo = 'camina'; await mover(seg, (k) => { p.g.position.set(a.x + (x - a.x) * k, a.y, a.z + (z - a.z) * k); p.g.rotation.y += (r - p.g.rotation.y) * .18; }); if (final !== undefined) { p.modo = 'quieto'; const r0 = p.g.rotation.y; await mover(.25, (k) => { p.g.rotation.y = r0 + (final - r0) * k; }); } }
-  const pos = { dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
+  const pos = { grupo: [[1, 1.9, 14.6], [.76, 1.55, 0]], dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
   const cp = new T.Vector3(...pos.dos[0]), cm = new T.Vector3(...pos.dos[1]), v1 = new T.Vector3(), v2 = new T.Vector3();
   const ajuste = { px: 1080, dpr: Number(op.get('nitidez')) || Math.min(devicePixelRatio, alta ? 2 : 1) };
   function tam() { R.setPixelRatio(ajuste.dpr); R.setSize(ajuste.px, ajuste.px * 16 / 9, false); lienzoRefugio.width = canvas.width; lienzoRefugio.height = canvas.height; }
@@ -95,8 +95,19 @@ export function crearEscena(canvas, lienzoRefugio) {
       for (const p of fila) if (!quedan.includes(p)) quitar(p); fila = quedan;
     },
     async llega({ usuario, motivo }) {
-      if (visita) quitar(visita); const i = fila.findIndex((p) => p.n === usuario); let p = i >= 0 ? fila.splice(i, 1)[0] : null;
+      grupo.forEach(quitar); grupo = []; if (visita) quitar(visita); const i = fila.findIndex((p) => p.n === usuario); let p = i >= 0 ? fila.splice(i, 1)[0] : null;
       if (!p) { p = crear(usuario, motivo); p.g.position.set(3.4, 0, -.2); F.add(p.g); } visita = p; p.lugar = -1; p.animo = 'nervios'; sarg.animo = 'sospecha'; api.camara('dos'); await caminar(p, .74, .35, 1.5, -.3); if (visita !== p) return; p.g.position.y = .08; p.modo = 'saluda'; p.animo = 'feliz'; await mover(1.1, () => {}); if (visita === p && p.modo === 'saluda') p.modo = 'frio';
+    },
+    // Varios ante la puerta: esperan en dos filas, y solo cruzan los aceptados
+    grupo(lista) {
+      if (visita) { quitar(visita); visita = null; } grupo.forEach(quitar); sarg.animo = 'sospecha'; api.camara('grupo');
+      grupo = lista.map((d, i) => { const k = fila.findIndex((p) => p.n === d.usuario); let p = k >= 0 ? fila.splice(k, 1)[0] : null; if (!p) { p = crear(d.usuario, d.motivo); p.n = d.usuario; p.g.position.set(3.4 + i * .3, 0, -.2); F.add(p.g); } p.lugar = -1; p.animo = 'nervios'; p.g.scale.setScalar(.8); const at = i > 2; if (at) p.g.position.y = .34; caminar(p, (at ? .52 : .12) + (i % 3) * .84, at ? -.45 : .8, 1.1 + i * .1, -.15).then(() => { if (p.modo === 'quieto') p.modo = i % 2 ? 'frio' : 'saluda'; }); return p; });
+    },
+    veredicto({ usuario, entra }) { const p = grupo.find((q) => q.n === usuario); sarg.golpe = 1; if (p) { p.modo = entra ? 'fiesta' : 'llora'; p.animo = entra ? 'feliz' : 'triste'; } },
+    async grupoPasa(pasan) {
+      const yo = grupo, si = yo.filter((p) => pasan.includes(p.n)), no = yo.filter((p) => !pasan.includes(p.n)); grupo = []; if (si.length) { metaAbre = 1; perra.modo = 'feliz'; } api.camara('grupo');
+      no.forEach((p, i) => { const a = p.g.position.clone(); mover(.5 + i * .12, () => {}).then(() => { p.modo = 'vuela'; p.animo = 'susto'; sacude = .1; if (!i) api.alCatapulta?.(); return mover(1, (k) => { p.g.position.set(a.x + k * 2.2, a.y + k * 9 - k * k * 2, a.z - k * 9); p.g.rotation.x = k * 13; }); }).then(() => quitar(p)); });
+      await Promise.all(si.map(async (p, i) => { await mover(.5 + i * .32, () => {}); await caminar(p, PX, PZ + .7, .75); await caminar(p, PX, PZ - 1.6, .7); quitar(p); })); metaAbre = 0; perra.modo = 'normal';
     },
     habla(q) { sarg.habla = q === 'sargento'; if (visita) { visita.habla = q === 'visitante'; if (visita.modo === 'saluda') visita.modo = 'quieto'; } sarg.animo = q === 'sargento' ? 'normal' : 'sospecha'; if (q === 'visitante' && visita) visita.animo = 'normal'; plano = q === 'visitante' ? 'visita' : q === 'sargento' ? 'sargento' : 'dos'; },
     votando() { api.camara('dos'); sarg.animo = 'serio'; if (visita) { visita.modo = 'frio'; visita.animo = 'nervios'; } },
@@ -145,7 +156,7 @@ export function crearEscena(canvas, lienzoRefugio) {
     // Como mucho una foto nueva por cuadro. Con el refugio a la vista, la puerta ni se anima ni se dibuja
     if (encargos.length) encargos.shift()();
     if (refugio.visible) { refugio.pintar(t, dt); medir(ahora); return; }
-    if (F.visible) { for (const p of [sarg, ...fila, ...elenco, ...(visita ? [visita] : [])]) animar(p, t, dt); animarChispa(perra, t);
+    if (F.visible) { for (const p of [...grupo, sarg, ...fila, ...elenco, ...(visita ? [visita] : [])]) animar(p, t, dt); animarChispa(perra, t);
       bichos.forEach((b, i) => { b.position.y = .75 + sin(t * .9 + i * 2) * .22; b.rotation.y = .45 + sin(t * .6 + i) * .35; b.position.z = -2.7 - (i % 2) * .5 + (metaCorte < 1 ? .35 : 0); });
       const a = pp; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= dt * (.45 + (i % 5) * .12); a[i * 3] += sin(t * .8 + i) * dt * .22; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 7; } gp.attributes.position.needsUpdate = true;
       fuego.forEach((m, i) => { const k = (t * 1.5 + i / 4) % 1; m.position.set(1.62 + sin(t * 5 + i * 2) * .06, .66 + k * .42, -.75); m.scale.setScalar(.17 * (1 - k * .85)); });

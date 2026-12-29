@@ -6,7 +6,9 @@ Quedan 30 días de nieve y quien siga fuera no lo cuenta. La gente del chat pide
 1. El espectador escribe por qué debería entrar: qué sabe hacer, qué trae o qué le pasa. Sale su muñeco con el nombre que se ve en el chat y el juego lee su comentario en voz alta.
 2. El sargento le contesta. Si duda o desconfía, pregunta, y la persona tiene 13 segundos para responder en el chat. Los demás opinan **sí** o **no**. Quien contesta tarde pasa el siguiente.
 3. El sargento puntúa de 0 a 100. Con 64 o más, entra. Se fija en los puestos que faltan, en lo que traen, en las excusas y en si cambian de versión.
-4. Cada dos personas atendidas pasa **un día**. **Para salvarse hacen falta personas con oficio el día 30** (de 3 a 16, según cuánta gente participe) y que las reservas no lleguen a cero. Caben 48 personas, hasta 4 plazas necesarias por oficio.
+4. Cada dos personas atendidas pasa **un día**. **Para salvarse hacen falta personas con oficio el día 30** (de 3 a 60, según cuánta gente participe) y que las reservas no lleguen a cero. Caben **120 personas: 20 por sala**.
+
+5. **Nadie entra sin permiso.** Con poca fila, el sargento entrevista a uno. Con 5 o más esperando, recibe a **grupos de hasta 6 en la puerta**: todos contestan en el chat, decide uno por uno y solo cruzan los aceptados.
 
 ## Dentro del búnker
 Quien entra va a su sala y se le ve trabajar. Para trabajar escribe su tarea en el chat:
@@ -27,6 +29,8 @@ Quien entra va a su sala y se le ve trabajar. Para trabajar escribe su tarea en 
 - **Emergencias** cada 7 turnos: fuego, generador, gripe, lobos, helada o tristeza. **Todo el chat** ayuda escribiendo la palabra que sale en pantalla; también cuentan los likes y los regalos. A veces es un **apagón**, que se arregla con likes.
 - **Recuento** cada 5 días: uno puede ser un Imitador. El chat escribe el **nombre** de quien sospecha y el más acusado sale. Descubrirlo devuelve comida; si se queda, roba reservas y se lleva a alguien.
 
+- **Regalos como tarea**: si ya estás dentro, cualquier regalo es una gran tarea: +8 de reservas, adelanta la obra y el aprendiz aprende su oficio.
+- **Colectas** cada 9 turnos: energía, cena, vendas, semillas, tablas o una fiesta. Los regalos llenan mucho la barra, pero **también se completa gratis** con la palabra y con likes. Si no se llega, no se pierde nada.
 - **Misiones**: acertijos, códigos, letras revueltas, cuentas, contar lobos… Salen cada 4 turnos y cuando no hay fila. Gana quien acierta primero: +5 de reservas si está dentro, o +20 puntos para entrar si está fuera.
 
 **Solo juega gente real.** El juego no inventa personas ni comentarios (solo lo hace `probar-demo.bat`, para probar). Si nadie pide entrar, el sargento llama a la gente y lanza misiones, y cada 10 tareas hacen avanzar medio día. Quién es Imitador se sortea: no depende de lo que escriba la persona.

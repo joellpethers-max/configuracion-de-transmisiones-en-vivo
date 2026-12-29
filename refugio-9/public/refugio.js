@@ -1,12 +1,14 @@
-// El interior del búnker: seis salas y hasta 48 personas trabajando.
+// El interior del búnker: seis salas y hasta 120 personas, 20 por sala, trabajando.
 // Cada sala y cada muñeco se dibuja en 3D una sola vez; después solo se mueven sus fotos. Así caben muchos sin trabarse.
 import * as T from 'three';
 import { mat, malla, esfera, caja, cilindro, toro, capsula, animar } from './personajes.js';
 
-const { sin, abs, PI, min, max } = Math, CW = 128, CH = 176, FILAS = 12; // tamaño de cada foto en la hoja
+const { sin, abs, PI, min, max } = Math, CW = 112, CH = 154, COLS = 5, FILAS = 24; // tamaño de cada foto en la hoja; 4 posturas por persona
 const ORDEN = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const RECTA = (i) => ({ x: 46 + (i % 2) * 500, y: 318 + Math.floor(i / 2) * 308, w: 488, h: 300 });
-const PUESTO = [[.15, 1], [.39, 1], [.63, 1], [.87, 1], [.27, 0], [.51, 0], [.75, 0], [.93, 0]]; // x, fila (1 = delante)
+// Sitio de cada persona: [x, fila, alto, cuánto sube]. Con hasta 8 van grandes; con más se aprietan en tres filas
+const POCOS = [[.15, 2], [.39, 2], [.63, 2], [.87, 2], [.27, 1], [.51, 1], [.75, 1], [.93, 1]].map(([a, f]) => [a, f, f > 1 ? 186 : 158, f > 1 ? -6 : 38]);
+const MUCHOS = [...Array(20)].map((_, i) => i < 7 ? [.075 + i * .142, 2, 148, -5] : i < 14 ? [.05 + (i - 7) * .15, 1, 136, 34] : [.1 + (i - 14) * .16, 0, 126, 72]);
 const COLOR = { medico: ['#9fc9c4', '#5c8a86'], chef: ['#e0a765', '#8a5432'], obrero: ['#8b97a8', '#4b5563'], guerra: ['#7d8d6a', '#454f3a'], campo: ['#a58bc9', '#4d3a2a'], musica: ['#d98a8f', '#7a3f4a'] };
 const gira = (m, x = 0, y = 0, z = 0) => { m.rotation.set(x, y, z); return m; };
 
@@ -28,8 +30,10 @@ const UTIL = {
 };
 
 export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoLienzo }) {
-  const x = lienzo.getContext('2d', { alpha: false }), hoja = document.createElement('canvas'); hoja.width = CW * 16; hoja.height = CH * FILAS; const hx = hoja.getContext('2d');
-  const salas = ORDEN.map((o, i) => ({ o, r: RECTA(i), img: null, nombre: '', verbo: '' })), gente = new Map(), libres = [...Array(FILAS * 4).keys()];
+  const x = lienzo.getContext('2d', { alpha: false }), hoja = document.createElement('canvas'); hoja.width = CW * 4 * COLS; hoja.height = CH * FILAS; const hx = hoja.getContext('2d');
+  // La misma hoja a la mitad: de lejos se copia sin que la gráfica tenga que reducir nada
+  const mini = document.createElement('canvas'); mini.width = hoja.width / 2; mini.height = hoja.height / 2; const mx = mini.getContext('2d'); mx.imageSmoothingQuality = 'high';
+  const salas = ORDEN.map((o, i) => ({ o, r: RECTA(i), img: null, nombre: '', verbo: '' })), gente = new Map(), libres = [...Array(FILAS * COLS).keys()];
   let est = null, foco = null, golpeEn = 0, alarma = null, globos = [], cam = { s: 1, x: 0, y: 0 }, meta = { ...cam }, visible = false;
 
   // Luz común para salas y muñecos
@@ -41,13 +45,14 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
     e.add(malla(caja(6.8, 4.2, .1, .01), pared, 0, 1.9, -1.55), malla(caja(6.8, .1, 4, .01), suelo, 0, -.05, .2), malla(caja(.1, 4.2, 4, .01), suelo, -3.35, 1.9, .2), malla(caja(.1, 4.2, 4, .01), suelo, 3.35, 1.9, .2), malla(caja(6.8, .16, .12, .01), suelo, 0, .1, -1.46), malla(caja(6.8, .12, .12, .01), suelo, 0, 3.2, -1.46));
     MUEBLES[s.o](g); e.add(g); const luz = new T.PointLight('#ffd9a0', 9, 9, 1.6); luz.position.set(0, 3, 1); e.add(luz);
     s.img = document.createElement('canvas'); s.img.width = w; s.img.height = h; imprimir(e, camS, w, h, s.img.getContext('2d'), 0, 0, w, h);
+    s.peq = document.createElement('canvas'); s.peq.width = w >> 1; s.peq.height = h >> 1; const c = s.peq.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(s.img, 0, 0, w >> 1, h >> 1);
   }
   salas.forEach((s) => encargar(() => pintarSala(s)));
 
   function retratar(p) { // cuatro posturas: trabajo 1, trabajo 2, fiesta, de pie
     const m = crear(p.u, p.motivo), util = new T.Group(); util.position.set(0, -.3, .06); util.add(...UTIL[p.o]()); m.brazos[1].c.add(util);
     m.g.rotation.y = p.giro; S.add(m.g); m.fase = 0; m.animo = p.im % 3 ? 'normal' : 'feliz';
-    [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]].forEach(([modo, pose], i) => { m.modo = modo; m.pose = pose; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); const cx = (p.celda % 4 * 4 + i) * CW, cy = Math.floor(p.celda / 4) * CH; hx.clearRect(cx, cy, CW, CH); imprimir(S, camM, CW, CH, hx, cx, cy, CW, CH); });
+    [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]].forEach(([modo, pose], i) => { m.modo = modo; m.pose = pose; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); const cx = (p.celda % COLS * 4 + i) * CW, cy = Math.floor(p.celda / COLS) * CH; hx.clearRect(cx, cy, CW, CH); imprimir(S, camM, CW, CH, hx, cx, cy, CW, CH); mx.clearRect(cx / 2, cy / 2, CW / 2, CH / 2); mx.drawImage(hoja, cx, cy, CW, CH, cx / 2, cy / 2, CW / 2, CH / 2); });
     quitar(m); p.listo = true;
   }
   const sitio = (o) => { const usados = new Set([...gente.values()].filter((p) => p.o === o).map((p) => p.lugar)); let i = 0; while (usados.has(i)) i++; return i; };
@@ -59,13 +64,14 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
     salas(l) { for (const d of l) { const s = salas.find((q) => q.o === d.oficio); s.nombre = d.sala; s.verbo = d.verbo; } },
     estado(d) { est = d; },
     gente(l) {
-      const hay = new Set(l.map((d) => d.usuario));
+      const hay = new Set(l.map((d) => d.usuario)), nuevos = l.filter((d) => !gente.has(d.usuario)).length;
       for (const [u, p] of gente) if (!hay.has(u)) { if (p.celda >= 0) libres.push(p.celda); gente.delete(u); }
       for (const d of l) {
         let p = gente.get(d.usuario);
-        if (!p) { const lugar = sitio(d.oficio), [lx, fila] = PUESTO[lugar % 8]; p = { u: d.usuario, motivo: d.motivo, o: d.oficio, lugar, fila, tx: lx, x: gente.size && l.length - gente.size < 3 ? -.12 : lx, giro: lx > .5 ? -.32 : .32, im: gente.size, salto: 0, extra: 0, celda: lugar < 8 ? libres.shift() ?? -1 : -1 }; gente.set(d.usuario, p); if (p.celda >= 0) encargar(() => gente.has(p.u) && retratar(p)); }
+        if (!p) { const lugar = sitio(d.oficio); p = { u: d.usuario, motivo: d.motivo, o: d.oficio, lugar, x: nuevos < 9 && gente.size ? -.12 - nuevos * .05 : null, giro: lugar % 2 ? -.32 : .32, im: gente.size, salto: 0, extra: 0, celda: lugar < 20 ? libres.shift() ?? -1 : -1 }; gente.set(d.usuario, p); if (p.celda >= 0) encargar(() => gente.has(p.u) && retratar(p)); }
         p.fuera = d.fuera; p.aprendiz = d.aprendiz; p.hechas = d.hechas;
       }
+      for (const o of ORDEN) { const g = [...gente.values()].filter((p) => p.o === o), plan = g.some((p) => p.lugar > 7) ? MUCHOS : POCOS; for (const p of g) { [p.tx, p.fila, p.alto, p.sube] = plan[p.lugar % 20]; p.x ??= p.tx; } }
     },
     ver(o = null) { visible = true; foco = o; if (o) { const r = salas.find((s) => s.o === o).r, s = 988 / r.w; meta = { s, x: 46 - r.x * s, y: 552 - r.y * s }; } else meta = { s: 1, x: 0, y: 0 }; if (!lienzo.classList.contains('on')) cam = { ...meta }; lienzo.classList.add('on'); },
     salir() { visible = false; alarma = null; },
@@ -76,26 +82,27 @@ export function crearRefugio(lienzo, { encargar, imprimir, crear, quitar, anchoL
     fiesta() { golpeEn = 2.6; },
     pintar(t, dt) {
       const k = lienzo.width / 1080, a = 1 - Math.exp(-dt * 5); for (const q of ['s', 'x', 'y']) cam[q] += (meta[q] - cam[q]) * a; golpeEn = max(0, golpeEn - dt);
-      x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#17110f'; x.fillRect(0, 0, 1080, 1920); x.setTransform(k * cam.s, 0, 0, k * cam.s, k * cam.x, k * cam.y); x.imageSmoothingQuality = 'medium'; x.textAlign = 'center';
+      x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#17110f'; x.fillRect(0, 0, 1080, 1920); x.setTransform(k * cam.s, 0, 0, k * cam.s, k * cam.x, k * cam.y); x.imageSmoothingQuality = 'low'; // «medium» obliga a la gráfica a rehacer la hoja entera en cada cuadro
+      x.textAlign = 'center';
       const porSala = new Map(ORDEN.map((o) => [o, []])); for (const p of gente.values()) porSala.get(p.o).push(p);
       for (const s of salas) {
         const { r } = s, y1 = r.y * cam.s + cam.y; if ((foco && foco !== s.o && cam.s > 1.7) || y1 > 1300 || y1 + r.h * cam.s < 250 || r.x * cam.s + cam.x > 1080 || (r.x + r.w) * cam.s + cam.x < 0) continue;
         x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip();
-        if (s.img) x.drawImage(s.img, r.x, r.y, r.w, r.h);
+        const lejos = k * cam.s < .75; if (s.img) x.drawImage(lejos && r.w * k * cam.s < s.img.width * .7 ? s.peq : s.img, r.x, r.y, r.w, r.h);
         const l = porSala.get(s.o), arde = alarma?.oficio === s.o;
-        for (const fila of [0, 1]) for (const p of l) {
+        for (const fila of [0, 1, 2]) for (const p of l) {
           if (p.fila !== fila || p.fuera || p.celda < 0 || !p.listo) continue;
           const anda = abs(p.tx - p.x) > .01; p.x += Math.sign(p.tx - p.x) * min(abs(p.tx - p.x), dt * .42); p.salto = max(0, p.salto - dt * 2.2); p.extra = max(0, p.extra - dt);
-          const vel = p.extra || arde ? 7 : 2.4, f = anda ? 3 : golpeEn ? 2 : ((t * vel + p.im * .77) | 0) % 9 === 8 && !arde ? 3 : ((t * vel + p.im * .77) | 0) % 2, h = fila ? 186 : 158, w = h * CW / CH;
+          const vel = p.extra || arde ? 7 : 2.4, f = anda ? 3 : golpeEn ? 2 : ((t * vel + p.im * .77) | 0) % 9 === 8 && !arde ? 3 : ((t * vel + p.im * .77) | 0) % 2, h = p.alto, w = h * CW / CH, suelo = r.y + r.h - p.sube, m = h * k * cam.s < CH * .62 ? 2 : 1;
           const bote = anda ? abs(sin(t * 11 + p.im)) * 9 : golpeEn ? abs(sin(t * 9 + p.im)) * 16 : sin(p.salto * PI) * 26 + abs(sin(t * vel * 1.57 + p.im)) * 3;
-          x.drawImage(hoja, (p.celda % 4 * 4 + f) * CW, Math.floor(p.celda / 4) * CH, CW, CH, r.x + p.x * r.w - w / 2, r.y + (fila ? r.h + 6 : r.h - 38) - h - bote, w, h);
-          p.px = r.x + p.x * r.w; p.py = r.y + (fila ? r.h + 6 : r.h - 38) - h + 14;
+          x.drawImage(m > 1 ? mini : hoja, (p.celda % COLS * 4 + f) * CW / m, Math.floor(p.celda / COLS) * CH / m, CW / m, CH / m, r.x + p.x * r.w - w / 2, suelo - h - bote, w, h);
+          p.px = r.x + p.x * r.w; p.py = suelo - h + 14;
         }
         if (arde) { const q = .16 + .14 * sin(t * 8); x.fillStyle = `rgba(255,40,20,${q})`; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = '#fff'; x.font = '46px B'; for (let i = 0; i < 5; i++) { const z = (t * .5 + i * .2) % 1; x.globalAlpha = 1 - z; x.fillText(alarma.icono, r.x + 60 + i * 92 + sin(t * 3 + i) * 12, r.y + r.h - 40 - z * 190); } x.globalAlpha = 1; }
         const d = est?.puestos.find((q) => q.oficio === s.o); x.fillStyle = '#0b1428d8'; x.fillRect(r.x, r.y, r.w, 36); x.textAlign = 'left'; x.font = '24px T'; x.fillStyle = '#ffd76a'; x.fillText(s.nombre, r.x + 10, r.y + 27); const an = x.measureText(s.nombre).width; x.font = '21px B'; x.fillStyle = '#cfe0ff'; x.fillText(`escribe ${s.verbo}`, r.x + 22 + an, r.y + 26); x.textAlign = 'right'; x.font = '24px T'; x.fillStyle = d && d.hay >= d.cupo ? '#8ff0bd' : '#ff9b8a'; if (d) x.fillText(`${d.hay}/${d.cupo}`, r.x + r.w - 10, r.y + 27); x.textAlign = 'center';
         const mejora = { chef: ['estufa', '♨️'], campo: ['invernadero', '🍅'], medico: ['botiquin', '🧰'], guerra: ['radio', '📡'] }[s.o]; if (mejora && est?.mejoras.includes(mejora[0])) { x.font = '34px B'; x.fillStyle = '#fff'; x.fillText(mejora[1], r.x + r.w - 28, r.y + 76); }
         const sobran = l.filter((p) => p.celda < 0).length; if (sobran) { x.font = '24px B'; x.fillStyle = '#ffd76a'; x.fillText(`+${sobran}`, r.x + 28, r.y + 66); }
-        if (cam.s > 1.6) { x.font = '15px B'; for (const p of l) { if (!p.listo || p.fuera || p.celda < 0) continue; const n = corto(p.u, 13), an2 = x.measureText(n).width + 10; x.fillStyle = '#0b1428d8'; x.fillRect(p.px - an2 / 2, p.py - 12, an2, 19); x.fillStyle = p.aprendiz ? '#ffd76a' : '#fff'; x.fillText(n, p.px, p.py + 3); } }
+        if (cam.s > 1.6) { const lleno = l.length > 8, toca = 2 - ((t / 2.5 | 0) % 3); x.font = lleno ? '13px B' : '15px B'; for (const p of l) { if (!p.listo || p.fuera || p.celda < 0 || (lleno && p.fila !== toca)) continue; const n = corto(p.u, lleno ? 10 : 13), an2 = x.measureText(n).width + 10; x.fillStyle = '#0b1428d8'; x.fillRect(p.px - an2 / 2, p.py - 12, an2, 19); x.fillStyle = p.aprendiz ? '#ffd76a' : '#fff'; x.fillText(n, p.px, p.py + 3); } }
         x.restore();
       }
       // Globos: quién habla o trabaja ahora

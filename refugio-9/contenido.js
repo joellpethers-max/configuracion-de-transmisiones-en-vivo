@@ -37,6 +37,15 @@ export const EMERGENCIAS = [
   { oficio: 'campo', icono: '❄️', titulo: '¡SE HIELA EL HUERTO!', palabra: 'CALOR', re: /calor|\breg|\brieg/, bien: 'Los tomates siguen vivos.', mal: 'Adiós a la cosecha.' },
   { oficio: 'musica', icono: '😭', titulo: '¡TODOS ESTÁN TRISTES!', palabra: 'CANTAR', re: /cant|jaja|anim/, bien: 'Hasta el sargento movió el bigote.', mal: 'Comieron chocolate por pena. Todo.' },
 ];
+// Colectas: tareas que se llenan con regalos. Siempre se pueden terminar gratis, con la palabra y con likes
+export const COLECTAS = [
+  { oficio: 'obrero', icono: '🔋', titulo: '¡FALTA ENERGÍA!', palabra: 'ENERGÍA', re: /energ/, bien: 'Vuelve la calefacción a todas las salas.', mal: 'No alcanzó. Hoy se duerme con abrigo.' },
+  { oficio: 'chef', icono: '🍲', titulo: '¡CENA PARA TODOS!', palabra: 'CENA', re: /\bcena/, bien: 'Hay sopa para todo el refugio.', mal: 'Cenaron media galleta cada uno.' },
+  { oficio: 'medico', icono: '🩹', titulo: '¡BOTIQUÍN VACÍO!', palabra: 'VENDAS', re: /vend/, bien: 'Botiquín lleno. Chispa se vendó sola.', mal: 'Tocó curar con cinta adhesiva.' },
+  { oficio: 'campo', icono: '🌱', titulo: '¡SEMILLAS NUEVAS!', palabra: 'SEMILLAS', re: /semill/, bien: 'Ya brotan los tomates nuevos.', mal: 'El huerto espera otro día.' },
+  { oficio: 'guerra', icono: '🚪', titulo: '¡REFORZAR LA PUERTA!', palabra: 'TABLAS', re: /tabla/, bien: 'La puerta aguanta hasta un alce.', mal: 'La puerta sigue crujiendo.' },
+  { oficio: 'musica', icono: '🎂', titulo: '¡CUMPLEAÑOS SORPRESA!', palabra: 'FIESTA', re: /fiesta/, bien: 'Hubo tarta. El sargento repitió.', mal: 'Soplaron una vela apagada.' },
+];
 // Obras: se terminan en este orden con el trabajo de todos
 export const MEJORAS = [
   { id: 'estufa', oficio: 'chef', icono: '♨️', nombre: 'ESTUFA GRANDE', efecto: 'Se gastan menos reservas' },
