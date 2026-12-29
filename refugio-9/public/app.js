@@ -9,15 +9,16 @@ addEventListener('resize', ajustar); ajustar();
 const on = (i, v = true) => $(i).classList.toggle('on', v), pon = (i, t) => { $(i).textContent = t; };
 
 // ---- Sonido: un clic en la página lo activa (lo exige el navegador) ----
-let ac, viento; addEventListener('click', () => {
+let ac, viento; const activar = () => {
   if (!ac) { ac = new AudioContext(); const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 1.2; g.gain.value = .035; s.connect(f).connect(g).connect(ac.destination); s.start(); viento = f; }
   ac.resume();
-});
-const tono = (f, t = 0, d = .16, tipo = 'triangle', vol = .12, hasta = f) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), z = ac.currentTime + t; o.type = tipo; o.frequency.setValueAtTime(f, z); o.frequency.exponentialRampToValueAtTime(hasta, z + d); g.gain.setValueAtTime(vol, z); g.gain.exponentialRampToValueAtTime(.001, z + d); o.connect(g).connect(ac.destination); o.start(z); o.stop(z + d); };
+};
+addEventListener('click', activar); activar(); // en la ventana de iniciar.bat suena sin clic; en otras, espera al primero
+const tono = (f, t = 0, d = .16, tipo = 'triangle', vol = .12, hasta = f) => { if (ac?.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), z = ac.currentTime + t; o.type = tipo; o.frequency.setValueAtTime(f, z); o.frequency.exponentialRampToValueAtTime(hasta, z + d); g.gain.setValueAtTime(vol, z); g.gain.exponentialRampToValueAtTime(.001, z + d); o.connect(g).connect(ac.destination); o.start(z); o.stop(z + d); };
 const notas = (l, paso = .11, ...r) => l.forEach((f, i) => tono(f, i * paso, ...r));
 const golpe = () => { tono(150, 0, .28, 'sine', .5, 38); tono(900, 0, .05, 'square', .06, 200); }, susto = () => { for (const f of [233, 247, 370, 392]) tono(f, 0, 1.3, 'sawtooth', .05, f * .94); tono(60, 0, 1, 'sine', .4, 30); };
 let compas = 0, pulso = 0; setInterval(() => { // música de suspense; el corazón late más rápido al votar
-  if (!ac) return; compas++; viento.frequency.value = 330 + Math.sin(compas * .13) * 130;
+  if (ac?.state !== 'running') return; compas++; viento.frequency.value = 330 + Math.sin(compas * .13) * 130;
   if (fase === 'recuento' || fase === 'voto' || fase === 'apagon') { if (compas % (fase === 'voto' ? 4 : 5) === 0) { tono(58, 0, .16, 'sine', .32, 40); tono(52, .17, .16, 'sine', .22, 36); } } else if (compas % 16 === 0) for (const f of [[110, 131, 165], [98, 131, 156], [87, 110, 131], [82, 104, 123]][Math.floor(compas / 16) % 4]) tono(f, 0, 3.6, 'triangle', .022);
   if (compas % 16 === 6 && fase === 'turno') tono([440, 494, 392, 523][pulso++ % 4], 0, .8, 'sine', .018);
 }, 230);

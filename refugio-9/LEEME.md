@@ -26,8 +26,8 @@ Quien vota bien sube a **Mejor ojo**, gratis. Quién es Imitador se sortea: no d
 1. Instala [Node.js LTS](https://nodejs.org/es/download).
 2. Abre `probar-demo.bat`. Se abre el juego con un chat simulado.
 3. Abre `iniciar.bat`. La primera vez aparece `.env`: escribe tu usuario de TikTok y, si quieres diálogos inventados por la IA, tu clave de Claude. Guarda y cierra.
-4. **Haz un clic sobre el juego** para activar el sonido.
-5. En TikTok LIVE Studio: escena vertical de 1080×1920, captura de la ventana del navegador y audio del escritorio.
+4. **Haz un clic sobre el juego** para activar las voces. No minimices su ventana; otra ventana sí puede taparla.
+5. En TikTok LIVE Studio: escena vertical de 1080×1920, captura de la ventana «Refugio 9» y audio del escritorio.
 6. Inicia el directo. El juego se conecta solo; reintenta cada 30 segundos.
 
 Si nadie escribe, llegan vecinos del bosque para que el directo no se pare.

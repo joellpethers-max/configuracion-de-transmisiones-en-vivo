@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { Juego } from './juego.js';
@@ -36,6 +36,16 @@ const ARCHIVOS = {
   '/titulo.woff2': [M + '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2', 'font/woff2'],
   '/texto.woff2': [M + '@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2', 'font/woff2'],
 };
+// Ventana propia, vertical y sin barras. Las opciones evitan que se congele cuando otra ventana la tapa
+function abrirVentana(direccion) {
+  const e = process.env;
+  const nav = [e.ProgramFiles, e['ProgramFiles(x86)'], e.LOCALAPPDATA].filter(Boolean)
+    .flatMap((d) => [`${d}\\Google\\Chrome\\Application\\chrome.exe`, `${d}\\Microsoft\\Edge\\Application\\msedge.exe`]).find((f) => existsSync(f));
+  if (!nav) return spawn('cmd', ['/c', 'start', '', direccion]);
+  spawn(nav, [`--app=${direccion}`, `--user-data-dir=${e.LOCALAPPDATA}\\juego-tiktok-live`, '--window-size=576,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check',
+    '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'],
+  { detached: true, stdio: 'ignore' }).unref();
+}
 const pantallas = new Set();
 const enviar = (tipo, datos) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...datos, tipo })}\n\n`); };
 const estado = () => enviar('estado', juego.estado());
@@ -57,7 +67,7 @@ http.createServer((req, res) => {
   console.log(`Pantalla del juego: ${url}`);
   console.log(`Capitán: ${capitan.usaIA ? 'Claude' : 'frases incluidas (sin ANTHROPIC_API_KEY)'}`);
   console.log('Moderar: escribe aquí  bloquear usuario  y pulsa Enter.');
-  if (process.env.ABRIR && process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url]);
+  if (process.env.ABRIR && process.platform === 'win32') abrirVentana(url);
 });
 
 createInterface({ input: process.stdin }).on('line', (l) => {
