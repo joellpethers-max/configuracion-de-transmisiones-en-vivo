@@ -5,6 +5,7 @@ const MOTIVOS = ['traigo comida en latada y mucho mas', 'más dinero', 'traigo a
 const RESPUESTAS = ['primero reviso el filtro y luego la batería', 'con dos papas hago un puré para todos', 'pues no sé', 'les canto una de cuna y listo', 'me quedo despierto con café toda la noche', 'traigo vendas y una sopa caliente'];
 const R = Number(process.env.RITMO) || 1;
 const cada = (f, ms) => setInterval(f, ms / R);
+const clave = (e) => e.clave ?? e.palabra;
 export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirse, alCompartir }, juego) {
   console.log('MODO DEMO: el chat es simulado.');
   cada(() => alUnirse(al(NOMBRES)), 5000);
@@ -12,7 +13,7 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
   cada(() => {
     if (juego.emergencia) { alComentar(al(NOMBRES), juego.emergencia.palabra); if (juego.emergencia.colecta && Math.random() < .12) alRegalar(juego.residentes.length ? al(juego.residentes).usuario : al(NOMBRES), al([1, 5, 10])); return alGustar(5); }
     if (juego.grupo.length) for (const p of juego.grupo) if (!p.respuesta && Math.random() < .25) alComentar(p.usuario, al([...MOTIVOS, ...RESPUESTAS]));
-    if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([juego.encargoDe(p).palabra, juego.encargoDe(p).palabra, SALAS[p.oficio].verbo, 'explorar', 'mi tarea', 'qué rico huele', 'tengo sueño jaja'])); }
+    if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([clave(juego.encargoDe(p)), clave(juego.encargoDe(p)), SALAS[p.oficio].verbo, 'explorar', 'mi tarea', 'qué rico huele', 'tengo sueño jaja'])); }
     if (juego.mision && Math.random() < .2) alComentar(al(NOMBRES), juego.mision.respuesta);
     if (juego.decision) alComentar(al(NOMBRES), al(['1', '2', '1']));
     if (juego.acusaciones) alComentar(al(NOMBRES), juego.elenco[0] ? al(juego.elenco).usuario : 'nadie');
@@ -20,7 +21,9 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
   }, 1500);
   cada(() => alRegalar(al(NOMBRES), al([1, 1, 1, 10, 50, 200])), 70000);
   cada(() => alCompartir(al(NOMBRES)), 40000);
-  cada(() => { if (juego.duelo) for (let i = 0; i < 2; i++) { const p = juego.residentes.length && Math.random() < .5 ? al(juego.residentes) : null; alComentar(p ? p.usuario : al(NOMBRES), p ? juego.encargoDe(p).palabra : al(['1', '2'])); } }, 900);
+  cada(() => { if (juego.duelo) for (let i = 0; i < 2; i++) { const p = juego.residentes.length && Math.random() < .5 ? al(juego.residentes) : null; alComentar(p ? p.usuario : al(NOMBRES), p ? clave(juego.encargoDe(p)) : al(['1', '2'])); } }, 900);
+  cada(() => { const f = juego.fiesta; if (!f?.abierta) return; for (let i = 0; i < 3; i++) { const u = f.vivos?.size ? al([...f.vivos]) : juego.residentes.length && Math.random() < .5 ? al(juego.residentes).usuario : al(NOMBRES); alComentar(u, f.id === 'secreto' ? String(f.de + Math.floor(Math.random() * (f.a - f.de + 1))) : f.id === 'simon' ? (f.vale || Math.random() < .2 ? f.orden : 'jajaja') : f.buena != null && Math.random() < .55 ? 'ABCD'[f.buena] : 'ABCD'[Math.floor(Math.random() * f.opciones.length)]); } }, 500);
+  cada(() => { if (juego.cola.length < 14) alComentar(al(NOMBRES), juego.encargoFila[0]); }, 9000);
   cada(() => alSeguir(al(NOMBRES)), 15000);
   cada(() => alGustar(3 + Math.floor(Math.random() * 9)), 1000);
 }

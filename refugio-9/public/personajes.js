@@ -218,6 +218,20 @@ export function crearYeti() {
   return { g, cuerpo, brazos, corona };
 }
 
+// Coronel, la gallina que comió algo raro del huerto
+export function crearGallina() {
+  const g = new T.Group(), cuerpo = new T.Group(), pluma = mat('#fff3df'), pluma2 = mat('#f0c995'), rojo = mat('#e0453a'), pico = mat('#f5a623'), blanco = mat('#ffffff'); g.add(cuerpo);
+  cuerpo.add(malla(esfera(), pluma, 0, 1.2, 0, 1, .98, .9), malla(esfera(), pluma2, 0, 1.02, .42, .68, .62, .5), malla(esfera(), pluma, 0, 2.38, .16, .62, .66, .58));
+  for (let i = 0; i < 3; i++) { cuerpo.add(malla(esfera(), rojo, 0, 3.02 + (i === 1 ? .14 : 0), .4 - i * .26, .15, .24, .19)); const c = malla(new T.ConeGeometry(.24, .95, 7), i % 2 ? pluma : pluma2, (i - 1) * .3, 1.75, -.95); c.rotation.x = -.7; cuerpo.add(c); }
+  const p = malla(new T.ConeGeometry(.2, .5, 9), pico, 0, 2.3, .9); p.rotation.x = PI / 2; cuerpo.add(p, malla(esfera(), rojo, 0, 2.02, .72, .11, .2, .1));
+  for (const s of [-1, 1]) {
+    const c = malla(caja(.3, .08, .1), pluma2, s * .24, 2.78, .66); c.rotation.z = s * .42; cuerpo.add(c, malla(esfera(), blanco, s * .24, 2.52, .64, .17, .19, .1), malla(esfera(), NEGRO, s * .21, 2.5, .73, .07, .1, .04), malla(cilindro(.09, .09, .5), pico, s * .36, .25, .1), malla(esfera(), pico, s * .36, .07, .26, .26, .08, .34));
+  }
+  fundir(cuerpo);
+  const brazos = [-1, 1].map((s) => { const b = new T.Group(); b.position.set(s * .88, 1.6, 0); b.add(malla(esfera(), pluma, s * .14, -.4, 0, .24, .62, .5), malla(esfera(), pluma2, s * .18, -.72, -.1, .18, .4, .36)); fundir(b); g.add(b); return b; });
+  return { g, cuerpo, brazos, corona: new T.Group() };
+}
+
 // ---- Animación. p.modo = cuerpo, p.animo = cara, p.habla = boca ----
 const CARAS = { //        párpado, bajo, ceja alta, ceja inclinada, boca
   normal: [0, 0, 0, 0, 'linea'], serio: [.38, .1, -.02, .22, 'triste'], feliz: [.05, .5, .06, -.12, 'linea'], triste: [.35, 0, .05, -.45, 'triste'], enfado: [.5, .3, -.05, .5, 'triste'],

@@ -25,7 +25,12 @@ Quien entra va a su sala y recibe una **tarea personal** según lo que contó (s
 - **MI TAREA**: enseña en pantalla tu ficha con tu nivel y tu palabra. Cada dos tareas terminadas se sube de nivel (hasta 5), y quien más hace en cada sala es su **jefe** 👑.
 - **Barras de las salas**: bajan cada día y suben con las tareas. Vacías hacen perder reservas; llenas las regalan. Sin energía, el refugio se queda a oscuras. Las salas suben de nivel (★) con las tareas terminadas.
 - **Decisiones** cada 5 turnos: sale una historia y el chat vota **1** o **2**. Lo elegido cambia las salas.
-- **El Yeti** llega los días 10, 20 y 29. Todo el chat escribe **ATAQUE** y le lanza bolas de nieve; los likes y los regalos también pegan. Si lo echan, +15 de reservas; si no, −12.
+- **Pruebas del refugio**: juega todo el chat a la vez y **ganan todos los que aciertan**. Son 12 y no se repiten hasta que salen todas: dónde está Chispa, el puente de hielo, el sargento dice, carrera de trineos, la caja fuerte, el almacén, robo en la despensa, contar la despensa, el imitador escondido, sombras en la valla, la radio pregunta e interrogatorio. Se contesta con **A, B, C o D**.
+- **La fila también juega**: escribiendo la palabra del momento (LEÑA, MANTA, PALA…) se ganan +4 puntos para entrar y un puesto. Cambia cada 4 turnos.
+- **60 tareas personales**, 10 por sala, y a veces un reto de una sola respuesta.
+- **Objetivo común**: siempre hay uno (tareas, likes, aciertos, gente nueva…). Al cumplirlo, +5 a todo y sale otro.
+- **Puntos de hoy e insignias**: solo se ganan jugando, nunca con regalos. Las insignias se guardan para el siguiente directo.
+- **El Yeti** llega los días 10 y 29, y Coronel, la gallina gigante, el día 20. Todo el chat escribe **ATAQUE** y le lanza bolas de nieve; los likes y los regalos también pegan. Si lo echan, +15 de reservas; si no, −12.
 - **Duelo de salas** cada 8 turnos: dos salas compiten. Se elige con **1** o **2**, y la palabra de quien vive en ella vale doble.
 - **El cofre** (barra de abajo) lo llenan entre todos con tareas, likes, seguidores, compartidos y regalos. Al abrirse: +10 de reservas y +12 a cada sala.
 - **Volver otro día** da +3 puntos para entrar por cada día, hasta 12. **Compartir** el directo da +8 puntos y adelanta 5 puestos.

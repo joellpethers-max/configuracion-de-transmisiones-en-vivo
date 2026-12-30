@@ -2,7 +2,8 @@
 import { OFICIOS, DETALLES, SALAS, EXPLORAR, EMERGENCIAS, COLECTAS, MEJORAS, EXPEDICION, elegir, mezclar, limpio } from './contenido.js';
 import { analizar } from './cerebro.js';
 import { crearMision } from './misiones.js';
-import { VITALES, TAREAS, FICHA, CLIMAS, LUGARES, DECISIONES, BESTIAS } from './mundo.js';
+import { Fiesta, sacar } from './fiesta.js';
+import { VITALES, TAREAS, FICHA, CLIMAS, LUGARES, DECISIONES, BESTIAS, OBJETIVOS, FILA, INSIGNIAS, crearReto } from './mundo.js';
 
 const normalizar = (t) =>
   t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -34,13 +35,14 @@ export class Juego {
     this.escucha = false;
     // Quien vuelve otro día tiene recompensa: { usuario: [días, último día] }
     this.fieles = new Map(g.fieles ?? []); this.volvieron = [];
+    this.logros = new Map(g.logros ?? []); this.medallas = []; this.hoy = new Map(g.hoy?.[0] === this.#fecha() ? g.hoy[1] : []); this.fiesta = this.objetivo = null; this.cumplidos = [];
     this.cofre = { van: 0, meta: config.metaCofre, nivel: 1, likes: 0 };
     this.nuevoInvierno();
     if (g.residentes && g.reservas > 0) { this.residentes = g.residentes.filter((p) => !p.vecino); this.turno = g.turno; this.fuera = g.fuera; this.reservas = g.reservas; this.obra = g.obra ?? 0; this.mejoras = g.mejoras ?? []; for (const k of ['vitales', 'trabajo', 'lugar', 'clima', 'labor', 'placas', 'cofre', 'ultimaBestia']) if (g[k] !== undefined) this[k] = g[k]; this.participantes = new Set(g.participantes ?? this.residentes.map((p) => p.usuario)); }
   }
-  guardar() { return { invierno: this.invierno, record: this.record, numero: this.numero, turno: this.turno, fuera: this.fuera, reservas: this.reservas, obra: this.obra, mejoras: this.mejoras, vitales: this.vitales, trabajo: this.trabajo, lugar: this.lugar, clima: this.clima, labor: this.labor, placas: this.placas, cofre: this.cofre, ultimaBestia: this.ultimaBestia, fieles: [...this.fieles].slice(-3000), participantes: [...this.participantes].slice(0, 200), residentes: this.residentes, ojos: [...this.ojos].sort((a, b) => b[1] - a[1]).slice(0, 50) }; }
+  guardar() { return { invierno: this.invierno, record: this.record, numero: this.numero, turno: this.turno, fuera: this.fuera, reservas: this.reservas, obra: this.obra, mejoras: this.mejoras, vitales: this.vitales, trabajo: this.trabajo, lugar: this.lugar, clima: this.clima, labor: this.labor, placas: this.placas, cofre: this.cofre, ultimaBestia: this.ultimaBestia, fieles: [...this.fieles].slice(-3000), logros: [...this.logros].slice(-3000), hoy: [this.#fecha(), [...this.hoy].sort((a, b) => b[1] - a[1]).slice(0, 500)], participantes: [...this.participantes].slice(0, 200), residentes: this.residentes, ojos: [...this.ojos].sort((a, b) => b[1] - a[1]).slice(0, 50) }; }
 
-  nuevoInvierno() { this.turno = 0; this.reservas = this.config.reservasIniciales; this.residentes = []; this.fuera = 0; this.intrusos = 0; this.bolsa = []; this.escudos = new Set(); this.obra = 0; this.mejoras = []; this.emergencia = this.expedicion = null; this.ultimaExpedicion = -9; this.ultimaEmergencia = null; this.participantes = new Set(); this.labor = 0; this.mision = this.decision = this.duelo = null; this.placas = {}; this.ultimaBestia = 0; this.vitales = {}; this.trabajo = {}; for (const o of Object.keys(OFICIOS)) { this.vitales[o] = 60; this.trabajo[o] = 0; } this.lugar = 0; this.clima = 'nieve'; this.novedad = null; this.subidas = []; this.fichas = []; this.usadas = []; }
+  nuevoInvierno() { this.turno = 0; this.reservas = this.config.reservasIniciales; this.residentes = []; this.fuera = 0; this.intrusos = 0; this.bolsa = []; this.escudos = new Set(); this.obra = 0; this.mejoras = []; this.emergencia = this.expedicion = null; this.ultimaExpedicion = -9; this.ultimaEmergencia = null; this.participantes = new Set(); this.labor = 0; this.mision = this.decision = this.duelo = null; this.placas = {}; this.ultimaBestia = 0; this.vitales = {}; this.trabajo = {}; for (const o of Object.keys(OFICIOS)) { this.vitales[o] = 60; this.trabajo[o] = 0; } this.lugar = 0; this.clima = 'nieve'; this.novedad = null; this.subidas = []; this.enFila = new Map(); this.fichas = []; this.usadas = []; }
   get dia() { return Math.min(this.config.dias, Math.floor(this.turno / this.config.personasPorDia) + 1); }
   // La meta depende de cuánta gente juega: con poca se puede ganar, con mucha hay que organizarse
   get meta() { const n = this.participantes.size; return Math.max(3, Math.min(this.config.genteNecesaria, Math.ceil(Math.min(n, 10) * .6 + Math.max(0, Math.min(n, 60) - 10) * .27 + Math.max(0, n - 60) * .17))); }
@@ -62,19 +64,20 @@ export class Juego {
   encargoDe(p) {
     const l = TAREAS[p.oficio];
     if (!p.encargo || !l[p.encargo.i]) { const t = limpio(p.motivo ?? ''), i = l.findIndex((x) => x.pista.test(t)); p.encargo = { i: i < 0 ? Math.floor(Math.random() * l.length) : i, van: 0 }; }
+    const k = p.encargo.reto; if (k) return { palabra: k.palabra, texto: k.texto, clave: k.clave, re: new RegExp(`\\b${k.clave}\\b`), van: 0, meta: 1 };
     const x = l[p.encargo.i]; return { palabra: x.palabra, texto: x.texto, re: x.re, van: p.encargo.van, meta: this.config.vecesPorTarea };
   }
-  #cumplir(p) {
+  #cumplir(p, regalo = false) {
     const o = p.oficio, antes = this.nivelSala(o), n = this.nivel(p), l = TAREAS[o].length;
-    p.cumplidas = (p.cumplidas ?? 0) + 1; p.encargo = { i: (p.encargo.i + 1 + Math.floor(Math.random() * (l - 1))) % l, van: 0 };
-    this.trabajo[o]++; this.#vital(o, 5); this.#sumar(1); this.obra += 6;
+    p.cumplidas = (p.cumplidas ?? 0) + 1; p.encargo = { i: (p.encargo.i + 1 + Math.floor(Math.random() * (l - 1))) % l, van: 0, ...(p.cumplidas % 3 === 2 ? { reto: crearReto() } : {}) };
+    this.trabajo[o]++; if (!regalo) this.#logro(p.usuario, 'tarea', 3); this.#avanza('tareas'); this.#vital(o, 5); this.#sumar(1); this.obra += 6;
     if (this.nivelSala(o) > antes) this.subidas.push({ oficio: o, nivel: this.nivelSala(o), sala: SALAS[o].sala });
     return this.nivel(p) > n;
   }
   ficha(usuario) {
     const p = this.residentes.find((q) => q.usuario === usuario); if (!p) return null;
     const { palabra, texto, van, meta } = this.encargoDe(p);
-    return { usuario, motivo: p.motivo, oficio: p.oficio, icono: OFICIOS[p.oficio].icono, sala: SALAS[p.oficio].sala, nivel: this.nivel(p), jefe: this.jefes().has(usuario), cumplidas: p.cumplidas ?? 0, palabra, texto, van, meta };
+    return { usuario, motivo: p.motivo, oficio: p.oficio, icono: OFICIOS[p.oficio].icono, sala: SALAS[p.oficio].sala, nivel: this.nivel(p), jefe: this.jefes().has(usuario), insignias: this.insignias(usuario), puntos: this.hoy.get(usuario) ?? 0, cumplidas: p.cumplidas ?? 0, palabra, texto, van, meta };
   }
 
   permitido(texto) {
@@ -90,12 +93,51 @@ export class Juego {
     for (const m of [this.donantes, this.ojos, this.pendientes, this.acusaciones]) m?.delete(usuario);
   }
 
+  #fecha() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+  // ---- Puntos de hoy e insignias: solo se ganan jugando, nunca con regalos ----
+  #logro(usuario, que, puntos = 0, n = 1) {
+    if (puntos) this.hoy.set(usuario, (this.hoy.get(usuario) ?? 0) + puntos);
+    const l = this.logros.get(usuario) ?? {}, antes = l[que] ?? 0, ahora = (l[que] = que === 'dias' ? n : antes + n); this.logros.delete(usuario); this.logros.set(usuario, l);
+    const m = INSIGNIAS[que]?.findLast(([meta]) => antes < meta && ahora >= meta); if (m && this.medallas.length < 8) this.medallas.push({ usuario, icono: m[1], nombre: m[2] });
+  }
+  insignias(usuario) { const l = this.logros.get(usuario) ?? {}; return Object.entries(INSIGNIAS).flatMap(([k, x]) => { const m = x.findLast(([meta]) => (l[k] ?? 0) >= meta); return m ? [m[1]] : []; }).join(''); }
+  clasificacion(n = 5) { return [...this.hoy].filter(([u]) => !this.bloqueados.has(u)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([usuario, puntos]) => ({ usuario, puntos, insignias: this.insignias(usuario) })); }
+  // ---- Objetivo común ----
+  #nuevoObjetivo() { const o = sacar('objetivo', OBJETIVOS), a = Math.min(80, this.#despiertos()), meta = Math.max(1, Math.round(o.meta(a))); this.objetivo = { id: o.id, icono: o.icono, texto: o.texto.replace('{n}', meta), meta, van: 0, quienes: new Set(), desde: this.turno }; }
+  #despiertos() { const z = Date.now(); let n = 0; for (const t of this.activos.values()) if (z - t < 180_000) n++; return n; }
+  #avanza(id, usuario = null, n = 1) {
+    const o = this.objetivo; if (!o || this.turno - o.desde > 12) this.#nuevoObjetivo(); if (this.objetivo.id !== id) return; const x = this.objetivo;
+    if (usuario) { if (x.quienes.has(usuario)) return; x.quienes.add(usuario); } x.van += n; if (x.van < x.meta) return;
+    const texto = x.texto; this.#sumar(5); for (const k of Object.keys(OFICIOS)) this.#vital(k, 5); this.#nuevoObjetivo(); this.cumplidos.push({ texto, siguiente: this.objetivo.texto, icono: this.objetivo.icono });
+  }
+  // ---- La fila también ayuda: una palabra que cambia y da ventaja para entrar ----
+  get encargoFila() { return FILA[(this.invierno * 7 + Math.floor(this.turno / 4)) % FILA.length]; }
+  #ayudaFila(usuario, t) {
+    const [palabra] = this.encargoFila; if (limpio(palabra) !== t || this.ventana?.usuario === usuario || this.grupo.some((p) => p.usuario === usuario)) return null;
+    const h = this.enFila.get(usuario) ?? new Set(); if (h.has(palabra)) return { tipo: 'aviso', texto: `📋 ${usuario}, ya ayudaste. Pronto cambia el encargo` }; if (h.size >= 5) return { tipo: 'nada' };
+    h.add(palabra); this.enFila.set(usuario, h); this.#beneficio(usuario, { bonus: 4, puestos: 1 }); this.#logro(usuario, 'ayuda', 1); this.#avanza('fila', usuario); this.#alCofre(1);
+    if (!this.#conocido(usuario)) this.#nueva(usuario, `traigo ${palabra.toLowerCase()} para todos`, true);
+    return { tipo: 'fila', usuario, palabra, puesto: this.cola.findIndex((p) => p.usuario === usuario) + 1 };
+  }
+  // ---- Pruebas del refugio: juega todo el chat y ganan todos los que aciertan ----
+  abrirPrueba(id) { return (this.fiesta = new Fiesta(id)); }
+  cerrarRonda() { return this.fiesta.cerrar(); }
+  terminarPrueba() {
+    const f = this.fiesta; this.fiesta = null; this.pasada = { f, fin: Date.now() }; const dentro = [];
+    for (const u of f.jugaron) {
+      const pts = f.puntos.get(u) ?? 0, p = this.residentes.find((q) => q.usuario === u); this.#logro(u, pts ? 'prueba' : 'jugo', 1 + pts); if (pts) this.#avanza('aciertos');
+      if (p) { if (pts) { p.hechas = (p.hechas ?? 0) + 1; if (p.aprendiz && p.hechas >= 3) p.aprendiz = false; this.#vital(p.oficio, 2); dentro.push(u); } } else if (pts) this.#beneficio(u, { bonus: Math.min(12, 4 + pts), puestos: 2 });
+    }
+    const bien = [...f.puntos].filter(([, x]) => x).sort((a, b) => b[1] - a[1]).map(([u]) => u); this.#sumar(Math.min(6, 1 + bien.length * .5) * (bien.length ? 1 : 0)); this.labor += Math.min(6, bien.length); this.#alCofre(Math.min(12, f.jugaron.size));
+    return { bien, dentro, jugaron: f.jugaron.size };
+  }
+
   // ---- Vuelve otro día: +3 puntos por cada día, hasta 12 ----
   #saludar(usuario) {
-    const d = new Date(), hoy = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, f = this.fieles.get(usuario);
+    const hoy = this.#fecha(), f = this.fieles.get(usuario);
     if (f?.[1] === hoy) return;
     const dias = (f?.[0] ?? 0) + 1; this.fieles.delete(usuario); this.fieles.set(usuario, [dias, hoy]);
-    if (dias > 1) { this.volvieron.push({ usuario, dias }); if (this.volvieron.length > 5) this.volvieron.shift(); }
+    this.#logro(usuario, 'dias', 0, dias); if (dias > 1) { this.volvieron.push({ usuario, dias }); if (this.volvieron.length > 5) this.volvieron.shift(); }
   }
   diasDe(usuario) { return this.fieles.get(usuario)?.[0] ?? 1; }
   // ---- El cofre: tareas, likes, seguidores, compartidos y regalos lo llenan entre todos ----
@@ -118,13 +160,14 @@ export class Juego {
   // Devuelve qué se hizo con el comentario, para enseñarlo en pantalla al momento
   comentar(usuario, bruto) {
     const texto = bruto.replace(/\s+/g, ' ').trim().slice(0, 110);
-    if ((texto.length < 2 && !((this.mision || this.decision || this.duelo) && /\d/.test(texto))) || this.bloqueados.has(usuario) || !this.permitido(texto) || !this.permitido(usuario)) return null;
+    if ((texto.length < 2 && !((this.mision || this.decision || this.duelo) && /\d/.test(texto)) && !(this.fiesta && /[a-d1-9]/i.test(texto))) || this.bloqueados.has(usuario) || !this.permitido(texto) || !this.permitido(usuario)) return null;
     this.llegados = this.llegados.filter((n) => n !== usuario);
     this.activos.set(usuario, Date.now()); this.participantes.add(usuario); this.#saludar(usuario);
+    if (this.fiesta) { const f = this.fiesta.jugar(usuario, texto); if (f) return f; } else if (this.pasada && Date.now() - this.pasada.fin < 12_000 && this.pasada.f.es(texto) && texto.length < 16) return { tipo: 'nada' };
     if (this.duelo) { const d = this.#duelar(usuario, limpio(texto)); if (d) return d; }
     if (this.emergencia?.re.test(limpio(texto))) return this.#ayudar(usuario);
-    if (this.decision) { const v = /^\W*(1|uno|la 1|opcion 1)\W*$/.test(limpio(texto)) ? 0 : /^\W*(2|dos|la 2|opcion 2)\W*$/.test(limpio(texto)) ? 1 : -1; if (v >= 0) { this.decision.votos.set(usuario, v); return { tipo: 'voto', ...this.votos() }; } }
-    if (this.mision?.ok(texto) && !this.mision.ganador) return this.#acertar(usuario);
+    if (this.decision) { const v = /^\W*(1|uno|la 1|opcion 1)\W*$/.test(limpio(texto)) ? 0 : /^\W*(2|dos|la 2|opcion 2)\W*$/.test(limpio(texto)) ? 1 : -1; if (v >= 0) { if (!this.decision.votos.has(usuario)) this.#logro(usuario, 'voto', 1); this.decision.votos.set(usuario, v); return { tipo: 'voto', ...this.votos() }; } }
+    if (this.mision?.ok(texto) && !this.mision.bien?.has(usuario)) return this.#acertar(usuario);
     if (this.acusaciones) {
       const a = this.#acusado(texto);
       if (a) { this.acusaciones.set(usuario, a); return { tipo: 'acusa', acusado: a }; }
@@ -143,7 +186,8 @@ export class Juego {
       if (!a.oficio && !a.cosas.length && !a.excusa && !a.entrar) return null;
     }
     const yo = this.residentes.find((p) => p.usuario === usuario);
-    if (yo) return this.#trabajar(yo, limpio(texto)) ?? { tipo: 'dentro', texto };
+    if (!yo) { const f = this.#ayudaFila(usuario, limpio(texto).trim()); if (f) return f; }
+    if (yo) return this.#trabajar(yo, limpio(texto)) ?? { tipo: 'dentro', texto, palabra: this.encargoDe(yo).palabra };
     const util = a.oficio || a.cosas.length || a.excusa, algo = util || a.entrar || a.saludo || a.pregunta || a.pena || a.piropo || texto.split(' ').length > 2;
     // Un intento de resolver el reto, aunque falle o llegue tarde, no es una petición para entrar
     if (!util && !a.entrar && (this.mision || (this.previa && Date.now() - this.previa.fin < 15_000 && this.previa.ok(texto)))) return { tipo: 'nada' };
@@ -160,19 +204,19 @@ export class Juego {
   #trabajar(p, t) {
     const S = SALAS[p.oficio], espera = this.config.segundosEntreTareas * 1000;
     const enc = this.encargoDe(p);
-    if (FICHA.test(t)) { if (!this.fichas.includes(p.usuario) && this.fichas.length < 6) this.fichas.push(p.usuario); return { tipo: 'aviso', texto: `📋 ${p.usuario}: ${enc.texto}. Escribe ${enc.palabra} (${enc.van}/${enc.meta})` }; }
+    if (FICHA.test(t)) { if (!this.fichas.includes(p.usuario) && this.fichas.length < 6) this.fichas.push(p.usuario); return { tipo: 'aviso', texto: `📋 ${p.usuario}: ${enc.texto}. ${enc.clave ? 'Responde' : 'Escribe'} ${enc.palabra} (${enc.van}/${enc.meta})` }; }
     if (EXPLORAR.test(t)) {
       const x = this.expedicion;
-      if (x && !x.equipo.includes(p.usuario) && x.equipo.length < 5 && this.turno < x.vuelve) { x.equipo.push(p.usuario); return { tipo: 'explora', usuario: p.usuario, equipo: x.equipo.length }; }
+      if (x && !x.equipo.includes(p.usuario) && x.equipo.length < 5 && this.turno < x.vuelve) { this.#logro(p.usuario, 'explora', 2); x.equipo.push(p.usuario); return { tipo: 'explora', usuario: p.usuario, equipo: x.equipo.length }; }
       if (x || this.turno - this.ultimaExpedicion < 4) return { tipo: 'aviso', texto: `🥾 ${p.usuario}, ahora no se puede salir. Prueba luego` };
-      this.expedicion = { equipo: [p.usuario], vuelve: this.turno + 2 }; this.ultimaExpedicion = this.turno;
+      this.#logro(p.usuario, 'explora', 2); this.expedicion = { equipo: [p.usuario], vuelve: this.turno + 2 }; this.ultimaExpedicion = this.turno;
       return { tipo: 'explora', usuario: p.usuario, equipo: 1 };
     }
     const personal = enc.re.test(t);
     if (!personal && !S.re.test(t)) return Object.values(TAREAS).flat().some((x) => x.re.test(t)) && t.split(' ').length < 4 ? { tipo: 'aviso', texto: `🛠️ ${p.usuario}, tu tarea es ${enc.palabra}` } : null;
     if (Date.now() - (p.ultima ?? 0) < espera || this.#explorando(p.usuario)) return { tipo: 'nada' };
     p.ultima = Date.now(); p.hechas = (p.hechas ?? 0) + 1;
-    this.#sumar(p.aprendiz ? .5 : 1); this.#alCofre(1); this.obra += 4; this.labor++; this.#vital(p.oficio, personal ? 2 : 1);
+    this.#sumar(p.aprendiz ? .5 : 1); this.#alCofre(1); this.obra += 4; this.labor++; this.hoy.set(p.usuario, (this.hoy.get(p.usuario) ?? 0) + 1); this.#avanza('gente', p.usuario); this.#vital(p.oficio, personal ? 2 : 1);
     const aprendio = p.aprendiz && p.hechas >= 3; if (aprendio) p.aprendiz = false;
     let cumplio = false, sube = false;
     if (personal && ++p.encargo.van >= enc.meta) { cumplio = true; sube = this.#cumplir(p); }
@@ -197,7 +241,7 @@ export class Juego {
     let i = /^\W*(1|uno)\W*$/.test(t) ? 0 : /^\W*(2|dos)\W*$/.test(t) ? 1 : -1; if (i < 0) i = d.salas.findIndex((o) => SALAS[o].re.test(t) || (yo?.oficio === o && this.encargoDe(yo).re.test(t)));
     if (i < 0) return null; if (mia >= 0) i = mia; // nadie juega contra su propia sala
     const n = d.manos.get(usuario) ?? 0; d.lado.set(usuario, i); if (n >= 10) return { tipo: 'nada' };
-    d.manos.set(usuario, n + 1); d.puntos[i] += mia >= 0 ? 2 : 1; return { tipo: 'duelo', usuario, lado: i };
+    if (n < 3) this.hoy.set(usuario, (this.hoy.get(usuario) ?? 0) + 1); d.manos.set(usuario, n + 1); d.puntos[i] += mia >= 0 ? 2 : 1; return { tipo: 'duelo', usuario, lado: i };
   }
   #donarDuelo(usuario, monedas) { const d = this.duelo, yo = this.residentes.find((p) => p.usuario === usuario), mia = yo ? d.salas.indexOf(yo.oficio) : -1, i = mia >= 0 ? mia : d.lado.get(usuario) ?? (d.puntos[0] <= d.puntos[1] ? 0 : 1); d.puntos[i] += Math.max(5, Math.min(60, monedas)); }
   cerrarDuelo() {
@@ -221,11 +265,13 @@ export class Juego {
   // ---- Misiones: quien acierta primero gana. Desde fuera, los puntos sirven para entrar ----
   abrirMision() { const con = [...new Set(this.residentes.map((p) => p.oficio))]; return (this.mision = crearMision(con.length > 1 ? con : undefined)); }
   #acertar(usuario) {
-    const m = this.mision, p = this.residentes.find((q) => q.usuario === usuario); m.ganador = usuario; m.dentro = Boolean(p); this.labor += 3; this.obra += 10;
+    const m = this.mision, p = this.residentes.find((q) => q.usuario === usuario); (m.bien ??= new Set()).add(usuario); this.#logro(usuario, 'prueba', m.ganador ? 3 : 5); this.#avanza('aciertos');
+    if (m.ganador) { if (p) { p.hechas = (p.hechas ?? 0) + 1; this.#sumar(.5); } else this.#beneficio(usuario, { bonus: 8, puestos: 2 }); return { tipo: 'nada' }; }
+    m.ganador = usuario; m.dentro = Boolean(p); this.labor += 3; this.obra += 10;
     if (p) { p.hechas = (p.hechas ?? 0) + 2; if (p.aprendiz && p.hechas >= 3) p.aprendiz = false; this.#sumar(5); this.#vital(p.oficio, 6); } else this.#beneficio(usuario, { bonus: this.config.puntosPorMision, puestos: 3 });
     return { tipo: 'acierto', usuario, dentro: m.dentro };
   }
-  cerrarMision() { const { ganador = null, dentro = false, respuesta, oficio } = this.mision; this.previa = { ok: this.mision.ok, fin: Date.now() }; this.mision = null; return { ganador, dentro, respuesta, oficio, puntos: this.config.puntosPorMision }; }
+  cerrarMision() { const { ganador = null, dentro = false, respuesta, oficio, bien } = this.mision; this.previa = { ok: this.mision.ok, fin: Date.now() }; this.mision = null; return { ganador, mas: Math.max(0, (bien?.size ?? 0) - 1), dentro, respuesta, oficio, puntos: this.config.puntosPorMision }; }
   // El trabajo de la gente también hace pasar el tiempo, aunque no llegue nadie nuevo
   jornada() {
     if (this.labor < this.config.accionesPorJornada || this.acabo()) return false;
@@ -236,20 +282,20 @@ export class Juego {
   #sumar(n) { this.reservas = Math.max(0, Math.min(100, Math.round((this.reservas + n) * 10) / 10)); }
   abrirEmergencia() {
     const hoy = Date.now(); for (const [u, t] of this.activos) if (hoy - t > 90_000) this.activos.delete(u);
-    const e = elegir(EMERGENCIAS.filter((x) => x.oficio !== this.ultimaEmergencia)), ayuda = this.residentes.filter((p) => p.oficio === e.oficio).length;
+    let e; do e = sacar('emergencia', EMERGENCIAS); while (e.oficio === this.ultimaEmergencia); const ayuda = this.residentes.filter((p) => p.oficio === e.oficio).length;
     this.ultimaEmergencia = e.oficio;
     const meta = Math.min(120, Math.round((6 + this.activos.size * .9) * (this.mejorado('botiquin') ? .7 : 1)));
     return (this.emergencia = { ...e, meta, van: Math.min(ayuda, Math.floor(meta / 2)), ayuda, manos: new Map() });
   }
   abrirColecta() {
-    const e = elegir(COLECTAS.filter((x) => x.oficio !== this.ultimaColecta)); this.ultimaColecta = e.oficio;
+    let e; do e = sacar('colecta', COLECTAS); while (e.oficio === this.ultimaColecta); this.ultimaColecta = e.oficio;
     const hoy = Date.now(); for (const [u, t] of this.activos) if (hoy - t > 90_000) this.activos.delete(u);
     return (this.emergencia = { ...e, colecta: true, meta: Math.min(150, Math.round(10 + this.activos.size * 1.1)), van: 0, ayuda: 0, manos: new Map(), regalos: new Map() });
   }
   #ayudar(usuario) {
     const e = this.emergencia, n = e.manos.get(usuario) ?? 0;
     if (n >= (e.bestia ? 10 : 6)) return { tipo: 'nada' }; // que ayude más gente
-    e.manos.set(usuario, n + 1); e.van += this.residentes.some((p) => p.usuario === usuario) ? 2 : 1;
+    this.#logro(usuario, 'ayuda', n < 3 ? 1 : 0); e.manos.set(usuario, n + 1); e.van += this.residentes.some((p) => p.usuario === usuario) ? 2 : 1;
     return { tipo: 'ayuda', usuario, bestia: Boolean(e.bestia) };
   }
   cerrarEmergencia() {
@@ -299,7 +345,7 @@ export class Juego {
     const e = this.emergencia; if (e) { e.van += Math.max(5, monedas); e.regalos?.set(usuario, (e.regalos.get(usuario) ?? 0) + monedas); }
     // Para quien ya está dentro, un regalo es una tarea grande: suma, adelanta la obra y enseña el oficio
     const yo = this.residentes.find((p) => p.usuario === usuario);
-    if (yo) { yo.hechas = (yo.hechas ?? 0) + 3; const aprendio = Boolean(yo.aprendiz); const enc = this.encargoDe(yo); yo.aprendiz = false; this.#sumar(8); this.obra += 10; this.labor += 2; const sube = this.#cumplir(yo), sigue = this.encargoDe(yo); return { dentro: true, oficio: yo.oficio, hechas: yo.hechas, aprendio, personal: true, cumplio: true, sube, nivel: this.nivel(yo), palabra: enc.palabra, van: enc.meta, meta: enc.meta, ahora: sigue.palabra, lleva: 0, ...mundo, texto: mundo.efecto > 1 ? mundo.texto : `terminó «${enc.texto}» y +8 de reservas` }; }
+    if (yo) { yo.hechas = (yo.hechas ?? 0) + 3; const aprendio = Boolean(yo.aprendiz); const enc = this.encargoDe(yo); yo.aprendiz = false; this.#sumar(8); this.obra += 10; this.labor += 2; const sube = this.#cumplir(yo, true), sigue = this.encargoDe(yo); return { dentro: true, oficio: yo.oficio, hechas: yo.hechas, aprendio, personal: true, cumplio: true, sube, nivel: this.nivel(yo), palabra: enc.palabra, van: enc.meta, meta: enc.meta, ahora: sigue.palabra, lleva: 0, ...mundo, texto: mundo.efecto > 1 ? mundo.texto : `terminó «${enc.texto}» y +8 de reservas` }; }
     this.#beneficio(usuario, { primero: nivel.primero, bonus: nivel.puntos, puestos: 5 });
     // Quien regala sin haber escrito también tiene su turno
     if (!this.#conocido(usuario)) this.#nueva(usuario, 'les traigo un regalo', false);
@@ -317,7 +363,7 @@ export class Juego {
   gustar(cantidad) {
     const n = Number(cantidad);
     if (!(n > 0)) return;
-    this.likesRecientes += n; const k = this.cofre; k.likes += n; const suma = Math.floor(k.likes / 6); k.likes -= suma * 6; this.#alCofre(suma);
+    this.likesRecientes += n; this.#avanza('likes', null, n); const k = this.cofre; k.likes += n; const suma = Math.floor(k.likes / 6); k.likes -= suma * 6; this.#alCofre(suma);
     if (this.apagon) this.apagon.van += n;
     if (this.emergencia) { const e = this.emergencia; e.likes = (e.likes ?? 0) + n; while (e.likes >= 8) { e.likes -= 8; e.van++; } }
   }
@@ -386,7 +432,7 @@ export class Juego {
       const n = (o) => this.residentes.filter((q) => q.oficio === o).length;
       const cabe = oficio && n(oficio) < this.config.cupoPorPuesto;
       p.aprendiz = !cabe; p.oficio = cabe ? oficio : Object.keys(OFICIOS).sort((a, b) => n(a) - n(b))[0]; p.hechas = 0;
-      this.residentes.push(p); this.cola = this.cola.filter((q) => q.usuario !== p.usuario); this.#sumar(reserva);
+      this.#avanza('nuevos'); this.residentes.push(p); this.cola = this.cola.filter((q) => q.usuario !== p.usuario); this.#sumar(reserva);
     } else this.fuera++;
     if (solo) this.#turnoHecho();
     return { dentro, lleno };
@@ -409,7 +455,7 @@ export class Juego {
     if (this.dia % 3 === 1) { const n = elegir(CLIMAS.filter((x) => x.id !== this.clima)); this.clima = n.id; this.novedad = n; }
   }
   // Lo nuevo del mundo que falta enseñar, de uno en uno
-  siguienteNovedad() { if (this.subidas.length) return { tipo: 'salaSube', ...this.subidas.shift() }; const c = this.novedad; this.novedad = null; return c ? { tipo: 'clima', icono: c.icono, nombre: c.nombre, texto: c.texto, lugar: this.lugar } : null; }
+  siguienteNovedad() { if (this.cumplidos.length) return { tipo: 'objetivo', ...this.cumplidos.shift() }; if (this.subidas.length) return { tipo: 'salaSube', ...this.subidas.shift() }; const c = this.novedad; this.novedad = null; return c ? { tipo: 'clima', icono: c.icono, nombre: c.nombre, texto: c.texto, lugar: this.lugar } : null; }
 
   tocaRecuento() { return this.turno % (this.config.diasEntreRecuentos * this.config.personasPorDia) === 0 && this.residentes.length > 1 && !this.acabo(); }
   // Cada tanto pasa algo: casi siempre una emergencia en una sala; a veces, un apagón
@@ -477,6 +523,7 @@ export class Juego {
 
   // Lo que ve la pantalla. No incluye quién es Imitador
   estado() {
+    if (!this.objetivo) this.#nuevoObjetivo();
     const c = this.config, puestos = this.puestos();
     const C = CLIMAS.find((x) => x.id === this.clima) ?? CLIMAS[0];
     return {
@@ -484,7 +531,7 @@ export class Juego {
       necesarios: this.necesarios(), meta: this.meta, obra: Math.min(100, this.obra), mejoras: this.mejoras, proxima: MEJORAS[this.mejoras.length]?.nombre ?? null, estrellas: this.residentes.filter((p) => p.hechas).sort((a, b) => b.hechas - a.hechas).slice(0, 3).map((p) => `${p.usuario} ${p.hechas}`),
       puestos, dentro: this.residentes.length, cupo: c.maximoTripulacion, fuera: this.fuera, minima: c.notaMinima,
       enCola: this.cola.length, proximos: this.cola.slice(0, 3).map((p) => ({ usuario: p.usuario, motivo: p.motivo })), ojos: this.mejores(),
-      placas: this.placas, cofre: { van: this.cofre.van, meta: this.cofre.meta, nivel: this.cofre.nivel }, top: [...this.donantes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n),
+      placas: this.placas, cofre: { van: this.cofre.van, meta: this.cofre.meta, nivel: this.cofre.nivel }, objetivo: this.objetivo ? { icono: this.objetivo.icono, texto: this.objetivo.texto, van: Math.min(this.objetivo.meta, this.objetivo.van), meta: this.objetivo.meta } : null, encargoFila: this.encargoFila, lideres: this.clasificacion(3).map((x) => `${x.usuario} ${x.puntos}`), top: [...this.donantes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n),
     };
   }
 }

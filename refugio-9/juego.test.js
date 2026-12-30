@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
 import { pensar, analizar } from './cerebro.js';
 import { EMERGENCIAS, COLECTAS, limpio } from './contenido.js';
+import { Fiesta, JUEGOS, siguienteJuego } from './fiesta.js';
 import { crearMision } from './misiones.js';
-import { TAREAS } from './mundo.js';
+import { crearReto, TAREAS } from './mundo.js';
 import { nombre } from './tiktok.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url), 'utf8')), TODOS = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const nuevo = (g) => new Juego(config, g);
@@ -95,7 +96,7 @@ test('misiones: siempre tienen solución y premian dentro y fuera', () => {
   for (let i = 0; i < 4000; i++) { const m = crearMision(); assert.ok(m.ok(`es ${m.respuesta}!`), m.reto + m.respuesta); assert.ok(!m.ok('hola que tal') && m.reto.length < 110, m.reto); }
   const j = nuevo(); meter(j, ['ana', 'chef'], ['eva', 'campo']); let m = j.abrirMision(); assert.equal(j.comentar('fuera1', m.respuesta).dentro, false); assert.notEqual(j.comentar('ana', m.respuesta)?.tipo, 'acierto'); assert.equal(j.cerrarMision().ganador, 'fuera1');
   j.abrirMision(); const fila = j.cola.length; j.mision.ok = () => false; j.comentar('otro', '37'); j.comentar('otro2', 'mmm'); assert.equal(j.cola.length, fila); j.cerrarMision();
-  j.comentar('fuera1', 'puedo entrar'); assert.equal(j.cola.at(-1).bonus, 20); m = j.abrirMision(); const r = j.reservas; j.comentar('ana', m.respuesta); assert.equal(j.reservas, r + 5);
+  j.comentar('fuera1', 'puedo entrar'); assert.equal(j.cola.at(-1).bonus, 20); m = j.abrirMision(); j.objetivo = { id: 'otro', van: 0, meta: 9, desde: j.turno }; const r = j.reservas; j.comentar('ana', m.respuesta); assert.equal(j.reservas, r + 5);
 });
 test('sin nadie nuevo, el trabajo de la gente hace pasar los días', () => {
   const j = nuevo(); assert.equal(j.siguiente(), null); meter(j, ['ana', 'chef'], ['beto', 'campo']); const dia = j.dia; for (let i = 0; i < 20; i++) { j.residentes[0].ultima = 0; j.comentar('ana', 'cocinar'); } assert.ok(j.jornada() && j.jornada() && !j.jornada()); assert.equal(j.dia, dia + 1);
@@ -127,6 +128,24 @@ test('duelo: cada quien defiende su sala y los regalos suman con tope', () => {
 test('regalos con efecto fijo, y quien vuelve otro día tiene recompensa', () => {
   const j = nuevo(); meter(j, ['ana', 'chef']); j.vitales.campo = 5; let r = j.regalo('z1', 10); assert.deepEqual([r.efecto, r.oficio, j.vitales.campo], [2, 'campo', 25]); r = j.regalo('ana', 50); assert.deepEqual([r.efecto, j.placas.chef], [3, 'ana']); r = j.regalo('z1', 500); assert.equal(r.efecto, 4); assert.equal(j.regalo('z2', 1).efecto, 1);
   const k = nuevo({ fieles: [['fiel1', [3, '2020-1-1']]] }); k.comentar('fiel1', 'hola'); assert.deepEqual(k.volvieron, [{ usuario: 'fiel1', dias: 4 }]); assert.equal(k.siguiente().fiel, 9); k.comentar('fiel1', 'hola'); assert.equal(k.volvieron.length, 1); assert.equal(nuevo(JSON.parse(JSON.stringify(k.guardar()))).diasDe('fiel1'), 4);
+});
+test('pruebas: siempre tienen solución, no se repiten y ganan todos los que aciertan', () => {
+  const ids = Object.keys(JUEGOS); for (let v = 0; v < 3; v++) assert.equal(new Set(ids.map(() => siguienteJuego())).size, ids.length);
+  for (let i = 0; i < 40; i++) for (const id of ids) { const f = new Fiesta(id), v = JSON.stringify(f.ver()); assert.ok(!v.includes('"buena"') && !v.includes('"numero"'), id); if (f.opciones && f.buena !== undefined) { assert.ok(f.opciones[f.buena], id); assert.equal(new Set(f.opciones).size, f.opciones.length, id); f.abierta = true; f.jugar('a', 'ABCD'[f.buena].toLowerCase()); if (!/^\d$|^[🌀-🫿]/u.test(f.opciones[f.buena])) f.jugar('b', f.opciones[f.buena]); f.jugar('c', 'ABCD'[(f.buena + 1) % f.opciones.length]); const r = f.cerrar(); assert.ok(r.bien.includes('a') && !r.bien.includes('c'), id); } }
+  const j = nuevo(); meter(j, ['ana', 'chef']); const f = j.abrirPrueba('cierto'); assert.equal(j.comentar('ana', 'a').tipo, 'nada'); f.abierta = true; for (const u of ['ana', 'x1', 'x2']) assert.equal(j.comentar(u, 'AB'[f.buena]).tipo, 'juega'); j.comentar('x3', 'AB'[1 - f.buena]); assert.equal(j.cola.length, 0);
+  j.cerrarRonda(); const r = j.terminarPrueba(); assert.deepEqual(r.bien, ['ana', 'x1', 'x2']); assert.equal(j.pendientes.get('x1').bonus, 7); assert.equal(j.pendientes.has('x3'), false); assert.equal(j.clasificacion()[0].puntos, 4); assert.equal(j.comentar('x9', 'verdad').tipo, 'nada'); assert.equal(j.cola.length, 0);
+});
+test('puente, sargento, caja y carrera: rondas, caídas y final', () => {
+  const p = new Fiesta('puente'); p.abierta = true; p.jugar('a', 'ab'[p.buena]); p.jugar('b', 'ab'[1 - p.buena]); let r = p.cerrar(); assert.deepEqual([r.bien, r.caen, r.fin], [['a'], 1, false]); p.abierta = true; assert.equal(p.jugar('b', 'a').tipo, 'nada'); p.jugar('a', 'ab'[1 - p.buena]); assert.ok(p.cerrar().fin);
+  const s = new Fiesta('simon'); s.abierta = true; s.jugar('a', s.orden); s.jugar('b', s.orden.toLowerCase()); assert.equal(s.cerrar().bien.length, 2); s.vale = false; s.abierta = true; s.jugar('b', s.orden); r = s.cerrar(); assert.deepEqual(r.bien, ['a']);
+  const c = new Fiesta('secreto'); c.abierta = true; c.numero = 40; c.jugar('a', 'el 20'); c.jugar('b', '70'); assert.deepEqual([c.de, c.a], [21, 69]); assert.ok(c.jugar('b', '40').fin); assert.deepEqual(c.cerrar().bien, ['b']);
+  const t = new Fiesta('carrera'); t.abierta = true; for (let i = 0; i < 14; i++) { t.veces = new Map(); t.jugar('a', i ? 'b' : 'c'); } assert.equal(t.gano, 2); assert.deepEqual(t.cerrar().bien, ['a']);
+});
+test('todos tienen algo que hacer: fila, reto personal, objetivo, insignias y puntos sin regalos', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef']); const [w] = j.encargoFila; let r = j.comentar('x1', w.toLowerCase()); assert.equal(r.tipo, 'fila'); assert.equal(j.cola[0].bonus, 4); assert.equal(j.comentar('x1', w).tipo, 'aviso'); assert.equal(j.cola.length, 1); j.turno += 4; j.comentar('x1', j.encargoFila[0]); assert.equal(j.cola[0].bonus, 8);
+  const p = j.residentes[0]; Object.assign(j.objetivo, { id: 'tareas', meta: 5, van: 0 }); for (let i = 0; i < 60; i++) { p.encargo = { i: 0, van: 0, reto: crearReto() }; p.ultima = 0; const e = j.encargoDe(p); assert.ok(j.comentar('ana', e.clave).cumplio, e.palabra); }
+  assert.ok(j.medallas.some((m) => m.usuario === 'ana')); assert.ok(j.cumplidos.length); assert.match(j.insignias('ana'), /🏗️/); const antes = j.clasificacion()[0].puntos; j.regalo('ana', 1); j.regalo('rico', 5000); assert.ok(!j.hoy.has('rico')); assert.ok(j.clasificacion()[0].puntos <= antes + 3);
+  const k = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(k.insignias('ana'), j.insignias('ana')); assert.equal(k.hoy.get('ana'), j.hoy.get('ana'));
 });
 test('una partida guardada con la versión anterior sigue funcionando', () => {
   const j = nuevo({ reservas: 50, turno: 9, fuera: 2, residentes: [{ usuario: 'ana', motivo: 'soy chef', oficio: 'chef', hechas: 2 }] }); assert.equal(j.vitales.chef, 60); assert.ok(j.gente()[0].palabra); assert.equal(j.estado().clima.id, 'nieve'); assert.equal(j.comentar('ana', 'cocinar').tipo, 'tarea');

@@ -1,7 +1,7 @@
 // Escenario nevado, puerta del refugio, sala del recuento y cámara.
 import * as T from 'three';
 import { crearRefugio } from './refugio.js';
-import { mat, crearMaterial, malla, esfera, caja, cilindro, toro, capsula, crearVisitante, crearSargento, crearChispa, crearCriatura, crearYeti, animar, animarChispa, fundir, soltar } from './personajes.js';
+import { mat, crearMaterial, malla, esfera, caja, cilindro, toro, capsula, crearVisitante, crearSargento, crearChispa, crearCriatura, crearYeti, crearGallina, animar, animarChispa, fundir, soltar } from './personajes.js';
 
 const { PI, sin, random } = Math, suave = (t) => t * t * (3 - 2 * t);
 function lienzo(w, h, f, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); } return t; }
@@ -74,7 +74,7 @@ export function crearEscena(canvas, lienzoRefugio) {
   const disco2 = (padre, x, z, rx, rz = rx, y = .012) => { const m = new T.Mesh(gsb, ms); m.position.set(x, y, z); m.scale.set(rx, 1, rz); m.renderOrder = 1; padre.add(m); return m; };
   disco2(F, -.95, .55, 1.25, .8); disco2(F, 1.62, -.7, .5); disco2(F, -1.55, -1.35, .7); disco2(F, 2.9, -1.2, .75, .7, .17); disco2(F, .74, .4, .95, .8);
   // La bestia y las bolas de nieve del chat
-  const yeti = crearYeti(); yeti.g.position.set(1, 0, .1); yeti.g.visible = false; F.add(yeti.g); disco2(yeti.g, 0, .1, 1.3, 1, .02); let furia = 0, dolor = 0, enBatalla = false;
+  const bestias = [crearYeti(), crearGallina()]; let yeti = bestias[0]; for (const y of bestias) { y.g.position.set(1, 0, .1); y.g.visible = false; F.add(y.g); disco2(y.g, 0, .1, 1.3, 1, .02); } let furia = 0, dolor = 0, enBatalla = false;
   const bolas = [...Array(12)].map(() => { const m = malla(esfera(), new T.MeshBasicMaterial({ color: '#ffffff' }), 0, -9, 0, .13); m.userData.vivo = true; m.visible = false; F.add(m); return m; });
   const crear = (n, m) => { const p = crearVisitante(n, m); p.sombra = disco2(p.g, 0, .03, .62, .5, .02); return p; };
 
@@ -127,7 +127,7 @@ export function crearEscena(canvas, lienzoRefugio) {
       api.camara('dos'); p.modo = 'vuela'; if (!imitador) p.animo = 'susto'; resorte = 1; sacude = .16; const y = p.g.position.y; api.alCatapulta?.(); await mover(1.05, (k) => { p.g.position.set(.74 + k * 2.2, y + k * 9 - k * k * 2, .35 - k * 9); p.g.rotation.x = k * 13; }); perra.modo = 'normal'; sarg.animo = 'serio'; if (visita === p) { quitar(p); visita = null; }
     },
     bestia(cual) {
-      if (visita) { quitar(visita); visita = null; } grupo.forEach(quitar); grupo = []; enBatalla = true; dolor = 0; furia = 1.6; yeti.corona.visible = cual === 2; yeti.g.visible = true; yeti.g.rotation.set(0, -.12, 0); const e = [1, 1.04, .9][cual]; yeti.g.scale.setScalar(e); api.camara('bestia'); sarg.animo = 'susto'; perra.modo = 'grunye'; alarma = 2.5;
+      if (visita) { quitar(visita); visita = null; } grupo.forEach(quitar); grupo = []; enBatalla = true; dolor = 0; furia = 1.6; for (const y of bestias) y.g.visible = false; yeti = bestias[cual === 1 ? 1 : 0]; yeti.corona.visible = cual === 2; yeti.g.visible = true; yeti.g.rotation.set(0, -.12, 0); const e = [1, 1.04, .9][cual]; yeti.g.scale.setScalar(e); api.camara('bestia'); sarg.animo = 'susto'; perra.modo = 'grunye'; alarma = 2.5;
       mover(.9, (k) => { yeti.g.position.set(1, (1 - k) ** 2 * 6, .1); }).then(() => { sacude = .22; });
     },
     golpe(fuerte = false) {
@@ -150,7 +150,7 @@ export function crearEscena(canvas, lienzoRefugio) {
     },
     finRecuento() { for (const p of elenco) { p.pie?.removeFromParent(); quitar(p); } elenco = []; corte = metaCorte = 1; api.camara('dos', true); sarg.animo = 'serio'; },
     amanece(si, lista = []) { elenco.forEach(quitar); elenco = si ? lista.slice(0, 4).map((n, i) => { const p = crear(n); p.n = n; p.modo = 'fiesta'; p.animo = 'feliz'; p.g.position.set([.15, 1.1, .62, 1.5][i], 0, [1, 1.1, .1, .1][i]); p.g.scale.setScalar(.92); F.add(p.g); return p; }) : []; api.camara('cielo'); metaDia = si ? 1 : 0; sarg.animo = si ? 'feliz' : 'triste'; perra.modo = si ? 'feliz' : 'miedo'; if (!si) alarma = 6; },
-    noche() { yeti.g.visible = enBatalla = false; elenco.forEach(quitar); elenco = []; metaDia = 0; alarma = 0; perra.modo = 'normal'; api.camara('dos'); },
+    noche() { for (const y of bestias) y.g.visible = false; enBatalla = false; elenco.forEach(quitar); elenco = []; metaDia = 0; alarma = 0; perra.modo = 'normal'; api.camara('dos'); },
     elenco: () => elenco.map((p) => { v1.set(0, 2.25, 0).applyMatrix4(p.g.matrixWorld).project(cam); return [p.n, (v1.x + 1) * 540, (1 - v1.y) * 960, p.g.visible]; }),
     foto(destino) { retrato = destino; }, // se hace dentro del siguiente cuadro
     alPintar: null, alCatapulta: null, info: () => ({ ...R.info.render, nitidez: ajuste.dpr, fps, peor, probar: (n) => { const g = R.getContext(), z = performance.now(), b = new Uint8Array(4); for (let i = 0; i < n; i++) refugio.visible ? refugio.pintar(t, .001) : R.render(S, cam); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return (performance.now() - z) / n; } }),

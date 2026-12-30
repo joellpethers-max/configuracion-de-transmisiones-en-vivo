@@ -117,6 +117,8 @@ const pronto = () => { aviso ??= setTimeout(() => {
   novedades = [];
   if (juego.acusaciones) enviar('acusados', { votos: juego.acusados() });
   if (juego.apagon) enviar('apagonVa', juego.apagon);
+  if (juego.fiesta) enviar('pruebaVa', juego.fiesta.va());
+  for (const m of juego.medallas.splice(0)) enviar('medalla', m);
   if (juego.duelo) enviar('dueloVa', { votos: juego.duelo.puntos });
   for (const v of juego.volvieron.splice(0)) enviar('volvio', v);
   if (juego.decision) enviar('votosVa', juego.votos());
@@ -134,6 +136,8 @@ const oyentes = {
     if (r.tipo === 'opinion') return enviar('opinion', r);
     if (r.tipo === 'cola') novedades.push(r.puesto === 1 ? `📣 ${u}, vas en seguida` : `📋 ${u} está en la fila: nº ${r.puesto}`);
     if (r.tipo === 'nada') return;
+    if (r.tipo === 'juega') { if (r.texto) enviar('jugada', { usuario: u, texto: r.texto }); if (r.fin) contesto?.(); pronto(); return; }
+    if (r.tipo === 'fila') { enviar('ayudaFila', { usuario: u, palabra: r.palabra }); novedades.push(`📋 ¡Gracias, ${u}! Vas nº ${r.puesto} y tienes más puntos`); }
     if (r.tipo === 'acierto') { contesto?.(); return; }
     if (r.tipo === 'aviso') novedades.push(r.texto);
     if (r.tipo === 'tarea' || r.tipo === 'ayuda') {
@@ -142,7 +146,7 @@ const oyentes = {
       if (r.aprendio) gente();
     }
     if (r.tipo === 'explora') { enviar('explora', r); novedades.push(r.equipo > 1 ? `🥾 ${u} se une a la expedición (${r.equipo}/5)` : `🥾 ${u} sale a explorar. ¡Únete: EXPLORAR!`); }
-    if (r.tipo === 'dentro') { enviar('burbuja', { usuario: u, texto: r.texto.slice(0, 48) }); charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
+    if (r.tipo === 'dentro') { enviar('burbuja', { usuario: u, texto: r.texto.slice(0, 48) }); charla = { u, texto: r.texto }; novedades.push(`🛠️ ${u}, tu tarea ahora: escribe ${r.palabra}`); }
     pronto();
   },
   alRegalar(u, m) {
@@ -260,15 +264,14 @@ async function vidaDentro() {
   const m = juego.terminarObra();
   if (m) { estado(); enviar('mejora', m); voz(`¡Obra terminada! ${m.nombre.toLowerCase()}`); await esperar(3800); }
   const n = juego.siguienteNovedad();
-  if (n) { estado(); enviar(n.tipo, n); voz(n.tipo === 'clima' ? `${n.nombre.toLowerCase()}. ${n.texto}` : `¡${n.sala.toLowerCase()} sube a nivel ${n.nivel}!`); await esperar(4200); }
+  if (n) { estado(); enviar(n.tipo, n); voz(n.tipo === 'objetivo' ? '¡Objetivo cumplido! Bien hecho, tripulación.' : n.tipo === 'clima' ? `${n.nombre.toLowerCase()}. ${n.texto}` : `¡${n.sala.toLowerCase()} sube a nivel ${n.nivel}!`); await esperar(4200); }
   // Quien preguntó «mi tarea» sale en grande, si la fila lo permite
   const f = juego.cola.length < 10 && juego.ficha(juego.fichas.shift());
   if (f) { enviar('ficha', f); await esperar(4000); }
   if (juego.cola.length < 8 && Date.now() - ultimaGuia > 150_000 / ritmo) await guia();
 }
-let ultimaGuia = 0;
-let vezGuia = 0;
-async function guia() { ultimaGuia = Date.now(); enviar(vezGuia++ % 2 ? 'guiaRegalos' : 'guia', { dias: config.dias, meta: juego.meta }); await esperar(7000); }
+let ultimaGuia = 0, vezGuia = 0;
+async function guia() { ultimaGuia = Date.now(); enviar(['guia', 'guiaTareas', 'guiaRegalos'][vezGuia++ % 3], { dias: config.dias, meta: juego.meta }); await esperar(7000); }
 
 async function bestia() {
   const { titulo, texto, palabra, meta, cual } = juego.abrirBestia(), segundos = config.segundosBestia;
@@ -324,13 +327,42 @@ async function recuento() {
   await esperar(500);
 }
 
+// Prueba del refugio: juega todo el chat y ganan todos los que aciertan
+let pruebas = 0;
+async function prueba() {
+  const f = juego.abrirPrueba();
+  try {
+    for (;;) {
+      const v = f.ver(), previa = f.ronda > 1 ? 0 : f.previa ?? 0;
+      enviar('prueba', { ...v, previa: previa / ritmo, segundos: f.segundos / ritmo });
+      voz(f.ronda === 1 && f.id !== 'simon' ? `${f.titulo.toLowerCase()}. ${f.pregunta.replace(/[\u{1F300}-\u{1FAFF}]/gu, '')}` : f.id === 'simon' ? f.pregunta : `Tramo ${f.ronda}. ¿Izquierda o derecha?`);
+      if (previa) await esperar(previa * 1000);
+      f.abierta = true; enviar('pruebaYa', { segundos: f.segundos / ritmo });
+      for (let i = 0; i < f.segundos * 4 && f.gano === null; i++) await esperar(250);
+      const c = juego.cerrarRonda();
+      enviar('finPrueba', { ...c, id: f.id, total: c.bien.length, bien: c.bien.slice(0, 8), jugaron: f.jugaron.size });
+      if (c.fin) { voz(!f.jugaron.size ? 'Nadie se atrevió. La próxima va en serio.' : c.bien.length ? elegir(['¡Así me gusta!', '¡Bien pensado, tripulación!', '¡Bravo! Chispa aplaude.', '¡Eso es trabajo en equipo!']) : elegir(['Uy. Ni Chispa acertó.', 'Nadie. Esto no sale de aquí.'])); break; }
+      await esperar(4200);
+    }
+  } finally { juego.terminarPrueba(); }
+  estado(); gente(); guardar(); pronto();
+  await esperar(4600);
+  if (++pruebas % 3 === 0) await clasificacion();
+}
+async function clasificacion() {
+  const lista = juego.clasificacion(5); if (lista.length < 2) return;
+  enviar('clasificacion', { lista }); voz(`En cabeza, ${deViva(lista[0].usuario)}.`); await esperar(5500);
+}
+// Se alternan pruebas y retos rápidos
+let vuelta = 0; const actividad = async () => { await (vuelta++ % 4 === 3 ? mision() : prueba()); ultimaMision = Date.now(); };
+
 // Reto para todo el chat dentro de una sala
 async function mision() {
   const { titulo, reto, oficio } = juego.abrirMision();
   enviar('mision', { titulo, reto, oficio, segundos: config.segundosMision / ritmo, puntos: config.puntosPorMision });
   voz(reto.replace(/[\u{1F300}-\u{1FAFF}]/gu, ''));
   await Promise.race([esperar(config.segundosMision * 1000), new Promise((ok) => { contesto = ok; })]);
-  contesto = null;
+  contesto = null; if (juego.mision.ganador) { enviar('casi', { usuario: juego.mision.ganador }); await esperar(5000); } // unos segundos para que acierten más
   const f = juego.cerrarMision();
   enviar('finMision', f); gente(); estado(); guardar();
   if (f.ganador) voz(`¡Bien, ${deViva(f.ganador)}!`);
@@ -353,7 +385,7 @@ async function esperaChat() {
     return enviar('refugio'); // mientras nadie llama, se ve el interior
   }
   // Con gente activa hay misiones seguidas; en silencio, una por minuto
-  if (pasa(ultimaMision, Date.now() - ultimoHumano < 90_000 / ritmo ? 12 : 60) && pasa(ultimaLlamada, 6)) { await mision(); ultimaMision = ultimaLlamada = Date.now(); return; }
+  if (pasa(ultimaMision, Date.now() - ultimoHumano < 90_000 / ritmo ? 9 : 55) && pasa(ultimaLlamada, 5)) { await actividad(); ultimaLlamada = Date.now(); return; }
   await esperar(200);
 }
 
@@ -370,7 +402,7 @@ async function jugada() {
   else if (juego.tocaColecta()) await emergencia(true);
   else if (juego.tocaDuelo()) await duelo();
   else if (juego.tocaDecision()) await decision();
-  else if (juego.turno % config.turnosEntreMisiones === 0) { await mision(); ultimaMision = Date.now(); }
+  else if (juego.turno % 2 === 1 || Date.now() - ultimaMision > 70_000 / ritmo) await actividad();
   if (juego.tocaRecuento()) await recuento();
 }
 // Cada diez minutos queda apuntado cuánto apoyo hubo: sirve para ver qué funciona
@@ -387,7 +419,7 @@ for (;;) {
     await guia();
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
-    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = juego.decision = juego.duelo = null; juego.grupo = []; juego.escucha = false;
+    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = juego.decision = juego.duelo = juego.fiesta = null; juego.grupo = []; juego.escucha = false;
     enviar('inicio', inicio());
     await esperar(1000);
   }

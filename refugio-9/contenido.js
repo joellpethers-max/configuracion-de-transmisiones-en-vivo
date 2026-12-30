@@ -36,6 +36,12 @@ export const EMERGENCIAS = [
   { oficio: 'guerra', icono: '🐺', titulo: '¡LOBOS EN LA VALLA!', palabra: 'FUERA', re: /fuera|vigil/, bien: 'Los lobos se fueron. Uno saludó.', mal: 'Los lobos se llevaron la carne.' },
   { oficio: 'campo', icono: '❄️', titulo: '¡SE HIELA EL HUERTO!', palabra: 'CALOR', re: /calor|\breg|\brieg/, bien: 'Los tomates siguen vivos.', mal: 'Adiós a la cosecha.' },
   { oficio: 'musica', icono: '😭', titulo: '¡TODOS ESTÁN TRISTES!', palabra: 'CANTAR', re: /cant|jaja|anim/, bien: 'Hasta el sargento movió el bigote.', mal: 'Comieron chocolate por pena. Todo.' },
+  { oficio: 'chef', icono: '🐀', titulo: '¡RATONES EN LA DESPENSA!', palabra: 'QUESO', re: /queso/, bien: 'Los ratones siguieron el queso hasta la calle.', mal: 'Se mudaron a la despensa. Con muebles.' },
+  { oficio: 'obrero', icono: '💧', titulo: '¡SE INUNDA EL TALLER!', palabra: 'CUBO', re: /\bcubo|balde|cubeta/, bien: 'Seco. Y ahora hay piscina.', mal: 'Las herramientas aprendieron a nadar.' },
+  { oficio: 'medico', icono: '🥶', titulo: '¡ALGUIEN SE CONGELA!', palabra: 'ABRAZO', re: /abraz|manta/, bien: 'Volvió el color a sus mejillas.', mal: 'Sigue temblando debajo de seis mantas.' },
+  { oficio: 'guerra', icono: '🦌', titulo: '¡UN ALCE EMPUJA LA PUERTA!', palabra: 'EMPUJA', re: /empuj/, bien: 'El alce se cansó primero.', mal: 'Entró, miró y se comió una silla.' },
+  { oficio: 'campo', icono: '🐛', titulo: '¡PLAGA EN EL HUERTO!', palabra: 'SOPLA', re: /sopl/, bien: 'Volaron todos los bichos.', mal: 'Los bichos cenaron lechuga.' },
+  { oficio: 'musica', icono: '🎤', titulo: '¡SE CALLÓ LA RADIO!', palabra: 'GRITA', re: /grit|aaa/, bien: 'Los oyeron hasta en el pueblo.', mal: 'Un silencio muy incómodo.' },
 ];
 // Colectas: tareas que se llenan con regalos. Siempre se pueden terminar gratis, con la palabra y con likes
 export const COLECTAS = [
@@ -45,6 +51,10 @@ export const COLECTAS = [
   { oficio: 'campo', icono: '🌱', titulo: '¡SEMILLAS NUEVAS!', palabra: 'SEMILLAS', re: /semill/, bien: 'Ya brotan los tomates nuevos.', mal: 'El huerto espera otro día.' },
   { oficio: 'guerra', icono: '🚪', titulo: '¡REFORZAR LA PUERTA!', palabra: 'TABLAS', re: /tabla/, bien: 'La puerta aguanta hasta un alce.', mal: 'La puerta sigue crujiendo.' },
   { oficio: 'musica', icono: '🎂', titulo: '¡CUMPLEAÑOS SORPRESA!', palabra: 'FIESTA', re: /fiesta/, bien: 'Hubo tarta. El sargento repitió.', mal: 'Soplaron una vela apagada.' },
+  { oficio: 'chef', icono: '🥖', titulo: '¡HORNADA GIGANTE!', palabra: 'HARINA', re: /harina/, bien: 'Un pan de dos metros. Delicioso.', mal: 'Salió una galleta. Muy fina.' },
+  { oficio: 'obrero', icono: '🛷', titulo: '¡UN TRINEO NUEVO!', palabra: 'CLAVOS', re: /clavo/, bien: 'Corre más que Chispa.', mal: 'Le faltó una pata.' },
+  { oficio: 'guerra', icono: '🔦', titulo: '¡LUCES PARA LA VALLA!', palabra: 'LUCES', re: /\bluz|\bluces/, bien: 'La valla brilla como un árbol.', mal: 'Una vela y mucha fe.' },
+  { oficio: 'musica', icono: '🎪', titulo: '¡NOCHE DE CIRCO!', palabra: 'CIRCO', re: /circo/, bien: 'El sargento hizo malabares.', mal: 'Chispa se comió la nariz roja.' },
 ];
 // Obras: se terminan en este orden con el trabajo de todos
 export const MEJORAS = [
@@ -54,9 +64,9 @@ export const MEJORAS = [
   { id: 'radio', oficio: 'guerra', icono: '📡', nombre: 'TORRE DE RADIO', efecto: 'Las expediciones siempre traen algo' },
 ];
 export const EXPEDICION = {
-  bien: ['volvió con un trineo lleno de latas', 'encontró una tienda abandonada', 'trajo leña, mantas y un pavo confundido'],
-  nada: ['volvió con nieve. Mucha nieve', 'solo encontró un guante'],
-  mal: ['perdió la mochila huyendo de un alce'],
+  bien: ['volvió con un trineo lleno de latas', 'encontró una tienda abandonada', 'trajo leña, mantas y un pavo confundido', 'desenterró un camión de conservas', 'volvió con una gallina en la mochila', 'cambió un gorro por diez latas'],
+  nada: ['volvió con nieve. Mucha nieve', 'solo encontró un guante', 'dio una vuelta entera al mismo árbol', 'saludó a un muñeco de nieve media hora'],
+  mal: ['perdió la mochila huyendo de un alce', 'se cayó en un hoyo con toda la comida', 'cambió diez latas por un gorro'],
 };
 export const nombres = (lista) => lista.map((o) => OFICIOS[o].nombre.toLowerCase()).join(lista.length === 2 ? ' o ' : ', ');
 
