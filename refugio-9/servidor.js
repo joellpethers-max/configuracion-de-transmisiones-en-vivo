@@ -51,7 +51,7 @@ function abrirVentana(direccion) {
   const nav = [e.ProgramFiles, e['ProgramFiles(x86)'], e.LOCALAPPDATA].filter(Boolean)
     .flatMap((d) => [`${d}\\Google\\Chrome\\Application\\chrome.exe`, `${d}\\Microsoft\\Edge\\Application\\msedge.exe`]).find((f) => existsSync(f));
   if (!nav) return spawn('cmd', ['/c', 'start', '', direccion]);
-  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\juego-tiktok-live`, '--window-size=576,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check',
+  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\juego-tiktok-live`, '--window-size=760,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'],
   { detached: true, stdio: 'ignore' }).unref();
 }

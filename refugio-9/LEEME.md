@@ -55,7 +55,7 @@ Quien entra va a su sala y recibe una **tarea personal** según lo que contó (s
 2. Abre `probar-demo.bat`: el juego con un chat simulado.
 3. Abre `iniciar.bat`. La primera vez aparece `.env`: escribe tu usuario de TikTok, guarda y cierra.
 4. No minimices la ventana del juego; otra ventana sí puede taparla.
-5. En TikTok LIVE Studio: escena vertical, captura de la ventana «Refugio 9», audio del escritorio, y **720p a 30 cuadros** si tu ordenador va justo.
+5. En TikTok LIVE Studio: escena vertical, captura de la ventana «Refugio 9», audio del escritorio, y **720p a 30 cuadros** si tu ordenador va justo. La ventana solo trae la parte que se ve en TikTok, para que salga con más detalle: estírala hasta llenar **todo el ancho** y súbela hasta dejar un hueco pequeño arriba. El espacio de abajo es para el chat.
 6. Inicia el directo. El juego se conecta solo; lo intenta cada 15 segundos.
 
 ## Ajustes y moderación

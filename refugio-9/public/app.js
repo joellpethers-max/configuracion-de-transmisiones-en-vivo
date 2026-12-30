@@ -4,9 +4,11 @@ import { azar } from './personajes.js';
 const $ = (i) => document.getElementById(i), q = (s) => document.querySelector(s);
 await Promise.all(['40px T', '40px B'].map((f) => document.fonts.load(f))); // los carteles 3D usan estas letras
 const E = crearEscena($('c'), $('b')), B = E.refugio;
-const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / 1920); $('e').style.transform = `scale(${s}) translateX(-50%)`; E.medida(1080 * s); };
+// La ventana propia no gasta altura en las franjas de arriba y abajo que TikTok tapa: así el juego se ve con más detalle
+const recorte = location.hash === '#ventana', ARRIBA = recorte ? 150 : 0, ALTO = recorte ? 1330 : 1920;
+const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / ALTO); $('e').style.transform = `scale(${s}) translate(-50%,${-ARRIBA}px)`; E.medida(1080 * s); };
 addEventListener('resize', ajustar); ajustar();
-if (location.hash === '#ventana') setTimeout(() => resizeTo(Math.round(innerHeight * 9 / 16) + outerWidth - innerWidth, outerHeight), 800); // ventana propia: justo 9:16
+if (recorte) setTimeout(() => resizeTo(Math.round(innerHeight * 1080 / ALTO) + outerWidth - innerWidth, outerHeight), 800);
 const on = (i, v = true) => $(i).classList.toggle('on', v), pon = (i, t) => { $(i).textContent = t; };
 
 // ---- Sonido: en la ventana de iniciar.bat suena solo; en otras espera al primer clic ----
