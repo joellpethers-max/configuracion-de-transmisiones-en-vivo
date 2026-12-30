@@ -7,8 +7,9 @@ const { sin, abs, PI, min, max } = Math, CW = 112, CH = 154, MAXIMO = 120; // ta
 const ORDEN = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const RECTA = (i) => ({ x: 46 + (i % 2) * 500, y: 318 + Math.floor(i / 2) * 308, w: 488, h: 300 });
 // Sitio de cada persona: [x, fila, alto, cuánto sube]. Con hasta 8 van grandes; con más se aprietan en tres filas
-const POCOS = [[.15, 2], [.39, 2], [.63, 2], [.87, 2], [.27, 1], [.51, 1], [.75, 1], [.93, 1]].map(([a, f]) => [a, f, f > 1 ? 186 : 158, f > 1 ? -6 : 38]);
-const MUCHOS = [...Array(20)].map((_, i) => i < 7 ? [.075 + i * .142, 2, 148, -5] : i < 14 ? [.05 + (i - 7) * .15, 1, 136, 34] : [.1 + (i - 14) * .16, 0, 126, 72]);
+const VITAL = { medico: ['❤️', 'SALUD'], chef: ['🥫', 'COMIDA'], obrero: ['⚡', 'ENERGÍA'], guerra: ['🛡️', 'DEFENSA'], campo: ['🌿', 'COSECHA'], musica: ['😄', 'ÁNIMO'] };
+const POCOS = [[.15, 2], [.39, 2], [.63, 2], [.87, 2], [.27, 1], [.51, 1], [.75, 1], [.93, 1]].map(([a, f]) => [a, f, f > 1 ? 180 : 154, f > 1 ? 22 : 62]);
+const MUCHOS = [...Array(20)].map((_, i) => i < 7 ? [.075 + i * .142, 2, 138, 24] : i < 14 ? [.05 + (i - 7) * .15, 1, 126, 58] : [.1 + (i - 14) * .16, 0, 116, 90]);
 const COLOR = { medico: ['#9fc9c4', '#5c8a86'], chef: ['#e0a765', '#8a5432'], obrero: ['#8b97a8', '#4b5563'], guerra: ['#7d8d6a', '#454f3a'], campo: ['#a58bc9', '#4d3a2a'], musica: ['#d98a8f', '#7a3f4a'] };
 const gira = (m, x = 0, y = 0, z = 0) => { m.rotation.set(x, y, z); return m; };
 
@@ -29,30 +30,67 @@ const UTIL = {
   musica: () => [malla(capsula(.03, .24), '#20262b', 0, -.12, .08), malla(esfera(), '#8b97a8', 0, -.3, .08, .085)],
 };
 
+// El mundo de fuera: sitio de cada lugar del mapa [x, z] y su maqueta
+const SITIOS = [[-1.1, .9], [-3.1, .2], [-2.3, -1.9], [0, -2.5], [2.4, -1.8], [3.3, .3]];
+const arbol = (x, z, e = 1) => [malla(cilindro(.05 * e, .07 * e, .25 * e), '#5a3a26', x, .12 * e, z), malla(new T.ConeGeometry(.24 * e, .5 * e, 9), '#3f7d5c', x, .42 * e, z), malla(new T.ConeGeometry(.18 * e, .4 * e, 9), '#e9f3fb', x, .66 * e, z)];
+const casita = (x, z, c, a = .6, h = .42) => [malla(caja(a, h, .5), c, x, h / 2, z), malla(caja(a + .1, .1, .6), '#f4f9ff', x, h + .04, z), malla(caja(.12, .2, .03, .01), mat('#ffd98a', { emissive: '#ffb84a', emissiveIntensity: .8 }), x, .16, z + .26)];
+const MAQUETAS = [
+  () => [[-.4, .1], [0, -.2], [.4, .12], [.15, .3], [-.2, .35]].flatMap(([x, z], i) => arbol(x, z, 1 + (i % 2) * .3)),
+  () => [...casita(-.2, -.15, '#c94f45', .6), malla(caja(.95, .07, .5), '#f2b632', .35, .62, .15), malla(cilindro(.03, .03, .6), '#8b97a8', .7, .3, .2), malla(caja(.16, .34, .14), '#d23c4b', .3, .17, .25)],
+  () => [malla(cilindro(.8, .8, .04), mat('#79c4e8', { roughness: .2 }), 0, .03, 0), malla(cilindro(.13, .13, .05), '#22557a', .15, .05, .1), malla(caja(.3, .28, .3), '#a06a3c', -.35, .18, -.15), ...arbol(.65, -.5)],
+  () => [malla(caja(1, .85, .55), '#eef3f6', 0, .42, 0), malla(caja(1.1, .1, .65), '#ffffff', 0, .88, 0), malla(caja(.12, .36, .05, .01), '#d23c4b', 0, .55, .3), malla(caja(.36, .12, .05, .01), '#d23c4b', 0, .55, .3)],
+  () => [...casita(-.45, 0, '#8fb0d8', .5), ...casita(.2, -.3, '#e0a765', .5, .55), ...casita(.55, .25, '#a58bc9', .45)],
+  () => [malla(cilindro(.17, .27, 1.3), '#f4f4f0', 0, .65, 0), malla(cilindro(.215, .235, .22), '#d23c4b', 0, .6, 0), malla(cilindro(.18, .195, .2), '#d23c4b', 0, 1.05, 0), malla(esfera(), mat('#fff2b0', { emissive: '#ffe070', emissiveIntensity: 1 }), 0, 1.42, 0, .17), malla(new T.ConeGeometry(.24, .22, 12), '#8f2626', 0, 1.62, 0)],
+];
+
 export function crearRefugio(lienzo, { encargar, imprimir, posturas, crear, quitar, anchoLienzo }) {
   const x = lienzo.getContext('2d', { alpha: false });
-  const lamina = (e) => { const c = document.createElement('canvas'); c.width = CW * 2 * e; c.height = CH * 2 * e; return c; };
+  const N = anchoLienzo() > 800 ? 1.5 : 1.2; // más detalle en pantallas grandes
+  const lamina = (e) => { const c = document.createElement('canvas'); c.width = Math.round(CW * 2 * e); c.height = Math.round(CH * 2 * e); return c; };
   const salas = ORDEN.map((o, i) => ({ o, r: RECTA(i), img: null, nombre: '', verbo: '' })), gente = new Map();
-  let est = null, foco = null, golpeEn = 0, alarma = null, globos = [], cam = { s: 1, x: 0, y: 0 }, meta = { ...cam }, visible = false;
+  let est = null, foco = null, golpeEn = 0, alarma = null, globos = [], cam = { s: 1, x: 0, y: 0 }, meta = { ...cam }, visible = false, lugares = [], mapa = { ver: false, n: -1, img: null, sitios: [], viaja: 0 };
 
   // Luz común para salas y muñecos
   const escenario = () => { const s = new T.Scene(), l = new T.DirectionalLight('#fff0d8', 1.9), l2 = new T.DirectionalLight('#8fb4ff', .5); l.position.set(-2, 4, 5); l2.position.set(4, 2, 3); s.add(l, l2, new T.HemisphereLight('#fff4e4', '#5a4a5a', 1.7)); return s; };
   const S = escenario(), camM = new T.PerspectiveCamera(20, CW / CH, .1, 30); camM.position.set(0, 1.75, 8); camM.lookAt(0, 1.24, 0);
   const camS = new T.PerspectiveCamera(27, 488 / 300, .1, 40); camS.position.set(0, 2.15, 8.3); camS.lookAt(0, 1.62, -.6);
   function pintarSala(s) {
-    const w = min(anchoLienzo(), 640), h = Math.round(w * 300 / 488), e = escenario(), g = new T.Group(), [pared, suelo] = COLOR[s.o];
+    const w = min(anchoLienzo(), 988), h = Math.round(w * 300 / 488), e = escenario(), g = new T.Group(), [pared, suelo] = COLOR[s.o];
     e.add(malla(caja(6.8, 4.2, .1, .01), pared, 0, 1.9, -1.55), malla(caja(6.8, .1, 4, .01), suelo, 0, -.05, .2), malla(caja(.1, 4.2, 4, .01), suelo, -3.35, 1.9, .2), malla(caja(.1, 4.2, 4, .01), suelo, 3.35, 1.9, .2), malla(caja(6.8, .16, .12, .01), suelo, 0, .1, -1.46), malla(caja(6.8, .12, .12, .01), suelo, 0, 3.2, -1.46));
     MUEBLES[s.o](g); e.add(g); const luz = new T.PointLight('#ffd9a0', 9, 9, 1.6); luz.position.set(0, 3, 1); e.add(luz);
     s.img = document.createElement('canvas'); s.img.width = w; s.img.height = h; imprimir(e, camS, w, h, s.img.getContext('2d'), 0, 0, w, h);
     s.peq = document.createElement('canvas'); s.peq.width = w >> 1; s.peq.height = h >> 1; const c = s.peq.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(s.img, 0, 0, w >> 1, h >> 1);
   }
   salas.forEach((s) => encargar(() => pintarSala(s)));
+  // El mapa se dibuja una vez por cada lugar descubierto
+  const camP = new T.PerspectiveCamera(30, 988 / 608, .1, 60); camP.position.set(0, 7.6, 11.2); camP.lookAt(0, .1, -.4);
+  function pintarMapa(n) {
+    const w = min(anchoLienzo(), 988), h = Math.round(w * 608 / 988), e = escenario(), g = new T.Group(); e.background = new T.Color('#1c3357');
+    g.add(malla(cilindro(5.6, 5, .7), '#dcebf8', 0, -.36, -.4), malla(cilindro(5.05, 4.1, .9), '#6d5a52', 0, -1.1, -.4), malla(cilindro(.5, .62, .3), '#5d6b7a', .9, .12, 2), malla(esfera(), '#8b97a8', .9, .27, 2, .44, .26, .44), malla(cilindro(.05, .05, .8), '#c9d2d8', 1.35, .5, 1.85), malla(esfera(), mat('#ff5a4a', { emissive: '#ff3020', emissiveIntensity: 1 }), 1.35, .95, 1.85, .09));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2 + .2; g.add(...arbol(Math.cos(a) * 4.75, -.4 + sin(a) * 4.6, .8 + (i % 3) * .25)); }
+    let de = [.9, 1.6]; SITIOS.forEach(([a, b], i) => { // camino y lugares; lo que falta sigue bajo la niebla
+      if (i <= n) for (let q = 1; q < 7; q++) g.add(malla(esfera(), i < n ? '#e39a4a' : '#9fb4cc', de[0] + (a - de[0]) * q / 7, .02, de[1] + (b + .45 - de[1]) * q / 7, .07, .03, .07)); de = [a, b + .45];
+      const m = new T.Group(); m.position.set(a, 0, b); if (i < n) m.add(...MAQUETAS[i]()); else for (const [u, v, q] of [[-.4, 0, .4], [.05, .1, .5], [.45, -.05, .38], [0, -.3, .42]]) m.add(malla(esfera(), i === n ? '#c5d6ea' : '#8fa5c2', u, .32, v, q, q * .7, q)); g.add(m);
+    });
+    e.add(g); const c = document.createElement('canvas'); c.width = w; c.height = h; imprimir(e, camP, w, h, c.getContext('2d'), 0, 0, w, h); e.traverse((m) => { if (m.isMesh && m.geometry.type === 'ConeGeometry') m.geometry.dispose(); });
+    const v = new T.Vector3(), donde = (a, y, b) => { v.set(a, y, b).project(camP); return [46 + (v.x + 1) * 494, 552 + (1 - v.y) * 304]; }; camP.updateMatrixWorld();
+    mapa.img = c; mapa.sitios = SITIOS.map(([a, b]) => donde(a, 0, b + .55)); mapa.casa = donde(.9, 0, 2.5);
+  }
+  const pedirMapa = (n) => { if (n === mapa.n) return; mapa.n = n; encargar(() => pintarMapa(mapa.n)); };
+  function verMapa(t, dt) {
+    x.fillStyle = '#1c3357'; x.fillRect(46, 552, 988, 608); if (!mapa.img) return; x.drawImage(mapa.img, 46, 552, 988, 608); x.textAlign = 'center';
+    const rotulo = (tx, a, b, c) => { x.font = '25px B'; const an = x.measureText(tx).width + 22; x.fillStyle = '#0b1428e0'; x.beginPath(); x.roundRect(a - an / 2, b, an, 36, 12); x.fill(); x.fillStyle = c; x.fillText(tx, a, b + 27); };
+    rotulo('REFUGIO 9', ...mapa.casa, '#ffd76a'); mapa.sitios.forEach(([a, b], i) => rotulo(i < mapa.n ? `${lugares[i]?.icono} ${lugares[i]?.nombre}` : i === mapa.n ? '❓ SIGUIENTE' : '🔒', a, b, i < mapa.n ? '#8ff0bd' : '#cfe0ff'));
+    if (mapa.viaja > 0 && mapa.n > 0) { mapa.viaja = max(0, mapa.viaja - dt); const q = mapa.viaja / 3, [a, b] = mapa.sitios[mapa.n - 1], [c, d] = mapa.casa; x.font = '58px B'; x.fillText('🛷', a + (c - a) * (1 - q), b + (d - b) * (1 - q) - 14 - abs(sin(t * 9)) * 9); }
+    const id = est?.clima?.id; if (id === 'niebla') { x.fillStyle = `rgba(200,215,235,${.3 + sin(t) * .06})`; x.fillRect(46, 552, 988, 608); } if (id === 'tormenta' && t % 3 < .09) { x.fillStyle = '#ffffff66'; x.fillRect(46, 552, 988, 608); } if (id === 'aurora') for (let i = 0; i < 3; i++) { x.fillStyle = ['#5fffc030', '#8f7bff30', '#5fb8ff30'][i]; x.fillRect(46, 566 + i * 30 + sin(t + i) * 10, 988, 34); }
+    if (id !== 'sol') { x.fillStyle = '#ffffffd0'; for (let i = 0; i < 46; i++) { const y = (i * 71 + t * (60 + i % 5 * 22)) % 608; x.fillRect(46 + (i * 137 + sin(t + i) * 18 + 988) % 984, 552 + y, 3 + i % 3, 3 + i % 3); } }
+  }
 
   function retratar(p) { // cuatro posturas: trabajo 1, trabajo 2, fiesta, de pie
     const m = crear(p.u, p.motivo), util = new T.Group(); util.position.set(0, -.3, .06); util.add(...UTIL[p.o]()); m.brazos[1].c.add(util);
     m.g.rotation.y = p.giro; S.add(m.g); m.fase = 0; m.animo = p.im % 3 ? 'normal' : 'feliz';
-    const P = [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]]; p.foto = lamina(1); p.mini = lamina(.5); // la mitad se usa de lejos
-    posturas(S, camM, CW, CH, (i) => { [m.modo, m.pose] = P[i]; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); }, [p.foto, p.mini]);
+    const P = [['trabaja', 0], ['trabaja', 1], ['fiesta', 0], ['quieto', 0]]; p.foto = lamina(N); p.mini = lamina(N / 2); // la mitad se usa de lejos
+    posturas(S, camM, Math.round(CW * N), Math.round(CH * N), (i) => { [m.modo, m.pose] = P[i]; if (i === 2) m.animo = 'feliz'; util.visible = i < 2; animar(m, 1.05, 9); }, [p.foto, p.mini]);
     quitar(m); p.listo = true;
   }
   const sitio = (o) => { const usados = new Set([...gente.values()].filter((p) => p.o === o).map((p) => p.lugar)); let i = 0; while (usados.has(i)) i++; return i; };
@@ -62,19 +100,22 @@ export function crearRefugio(lienzo, { encargar, imprimir, posturas, crear, quit
   const api = {
     get visible() { return visible; },
     salas(l) { for (const d of l) { const s = salas.find((q) => q.o === d.oficio); s.nombre = d.sala; s.verbo = d.verbo; } },
-    estado(d) { est = d; },
+    estado(d) { est = d; pedirMapa(d.lugar ?? 0); },
+    lugares(l) { lugares = l; },
+    verMapa(viaja) { api.ver(); mapa.ver = true; mapa.viaja = viaja ? 3 : 0; },
+    encargo(u, d) { const p = gente.get(u); if (p) { p.palabra = d.ahora; p.van = d.lleva; p.nivel = d.nivel; } },
     gente(l) {
       const hay = new Set(l.map((d) => d.usuario)), nuevos = l.filter((d) => !gente.has(d.usuario)).length;
       for (const [u, p] of gente) if (!hay.has(u)) gente.delete(u);
       for (const d of l) {
         let p = gente.get(d.usuario);
         if (!p) { const lugar = sitio(d.oficio); p = { u: d.usuario, motivo: d.motivo, o: d.oficio, lugar, x: nuevos < 9 && gente.size ? -.12 - nuevos * .05 : null, giro: lugar % 2 ? -.32 : .32, im: gente.size, salto: 0, extra: 0, cabe: lugar < 20 && gente.size < MAXIMO }; gente.set(d.usuario, p); if (p.cabe) encargar(() => gente.get(p.u) === p && retratar(p)); }
-        p.fuera = d.fuera; p.aprendiz = d.aprendiz; p.hechas = d.hechas;
+        p.fuera = d.fuera; p.aprendiz = d.aprendiz; p.hechas = d.hechas; p.palabra = d.palabra; p.van = d.van; p.nivel = d.nivel; p.jefe = d.jefe;
       }
       for (const o of ORDEN) { const g = [...gente.values()].filter((p) => p.o === o), plan = g.some((p) => p.lugar > 7) ? MUCHOS : POCOS; for (const p of g) { [p.tx, p.fila, p.alto, p.sube] = plan[p.lugar % 20]; p.x ??= p.tx; } }
     },
-    ver(o = null) { visible = true; foco = o; if (o) { const r = salas.find((s) => s.o === o).r, s = 988 / r.w; meta = { s, x: 46 - r.x * s, y: 552 - r.y * s }; } else meta = { s: 1, x: 0, y: 0 }; if (!lienzo.classList.contains('on')) cam = { ...meta }; lienzo.classList.add('on'); },
-    salir() { visible = false; alarma = null; },
+    ver(o = null) { mapa.ver = false; visible = true; foco = o; if (o) { const r = salas.find((s) => s.o === o).r, s = 988 / r.w; meta = { s, x: 46 - r.x * s, y: 552 - r.y * s }; } else meta = { s: 1, x: 0, y: 0 }; if (!lienzo.classList.contains('on')) cam = { ...meta }; lienzo.classList.add('on'); },
+    salir() { visible = mapa.ver = false; alarma = null; },
     ocultar() { lienzo.classList.remove('on'); },
     alarma(d) { alarma = d; },
     trabaja(u, texto) { const p = gente.get(u); if (p) { p.extra = 2.4; p.salto = 1; decir(p, texto, 2, '#8ff0bd'); } },
@@ -83,7 +124,8 @@ export function crearRefugio(lienzo, { encargar, imprimir, posturas, crear, quit
     pintar(t, dt) {
       const k = lienzo.width / 1080, a = 1 - Math.exp(-dt * 5); for (const q of ['s', 'x', 'y']) cam[q] += (meta[q] - cam[q]) * a; golpeEn = max(0, golpeEn - dt);
       x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#17110f'; x.fillRect(0, 0, 1080, 1920); x.setTransform(k * cam.s, 0, 0, k * cam.s, k * cam.x, k * cam.y); x.imageSmoothingQuality = 'low'; // «medium» obliga a la gráfica a rehacer cada foto en cada cuadro
-      x.textAlign = 'center';
+      if (mapa.ver) { x.setTransform(k, 0, 0, k, 0, 0); return verMapa(t, dt); }
+      x.textAlign = 'center'; const oscuro = est?.puestos.find((q) => q.oficio === 'obrero')?.vital < 25;
       const porSala = new Map(ORDEN.map((o) => [o, []])); for (const p of gente.values()) porSala.get(p.o).push(p);
       for (const s of salas) {
         const { r } = s, y1 = r.y * cam.s + cam.y; if ((foco && foco !== s.o && cam.s > 1.7) || y1 > 1300 || y1 + r.h * cam.s < 250 || r.x * cam.s + cam.x > 1080 || (r.x + r.w) * cam.s + cam.x < 0) continue;
@@ -93,13 +135,20 @@ export function crearRefugio(lienzo, { encargar, imprimir, posturas, crear, quit
         for (const fila of [0, 1, 2]) for (const p of l) {
           if (p.fila !== fila || p.fuera || !p.listo) continue;
           const anda = abs(p.tx - p.x) > .01; p.x += Math.sign(p.tx - p.x) * min(abs(p.tx - p.x), dt * .42); p.salto = max(0, p.salto - dt * 2.2); p.extra = max(0, p.extra - dt);
-          const vel = p.extra || arde ? 7 : 2.4, f = anda ? 3 : golpeEn ? 2 : ((t * vel + p.im * .77) | 0) % 9 === 8 && !arde ? 3 : ((t * vel + p.im * .77) | 0) % 2, h = p.alto, w = h * CW / CH, suelo = r.y + r.h - p.sube, m = h * k * cam.s < CH * .62 ? 2 : 1;
+          const vel = p.extra || arde ? 7 : 2.4, f = anda ? 3 : golpeEn ? 2 : ((t * vel + p.im * .77) | 0) % 9 === 8 && !arde ? 3 : ((t * vel + p.im * .77) | 0) % 2, h = p.alto, w = h * CW / CH, suelo = r.y + r.h - p.sube, im = h * k * cam.s < CH * N * .62 ? p.mini : p.foto, cw = im.width / 2, ch = im.height / 2;
           const bote = anda ? abs(sin(t * 11 + p.im)) * 9 : golpeEn ? abs(sin(t * 9 + p.im)) * 16 : sin(p.salto * PI) * 26 + abs(sin(t * vel * 1.57 + p.im)) * 3;
-          x.drawImage(m > 1 ? p.mini : p.foto, f % 2 * CW / m, (f >> 1) * CH / m, CW / m, CH / m, r.x + p.x * r.w - w / 2, suelo - h - bote, w, h);
+          x.drawImage(im, f % 2 * cw, (f >> 1) * ch, cw, ch, r.x + p.x * r.w - w / 2, suelo - h - bote, w, h);
           p.px = r.x + p.x * r.w; p.py = suelo - h + 14;
         }
         if (arde) { const q = .16 + .14 * sin(t * 8); x.fillStyle = `rgba(255,40,20,${q})`; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = '#fff'; x.font = '46px B'; for (let i = 0; i < 5; i++) { const z = (t * .5 + i * .2) % 1; x.globalAlpha = 1 - z; x.fillText(alarma.icono, r.x + 60 + i * 92 + sin(t * 3 + i) * 12, r.y + r.h - 40 - z * 190); } x.globalAlpha = 1; }
-        const d = est?.puestos.find((q) => q.oficio === s.o); x.fillStyle = '#0b1428d8'; x.fillRect(r.x, r.y, r.w, 36); x.textAlign = 'left'; x.font = '24px T'; x.fillStyle = '#ffd76a'; x.fillText(s.nombre, r.x + 10, r.y + 27); const an = x.measureText(s.nombre).width; x.font = '21px B'; x.fillStyle = '#cfe0ff'; x.fillText(`escribe ${s.verbo}`, r.x + 22 + an, r.y + 26); x.textAlign = 'right'; x.font = '24px T'; x.fillStyle = d && d.hay >= d.cupo ? '#8ff0bd' : '#ff9b8a'; if (d) x.fillText(`${d.hay}/${d.cupo}`, r.x + r.w - 10, r.y + 27); x.textAlign = 'center';
+        const d = est?.puestos.find((q) => q.oficio === s.o), v = d?.vital ?? 60, mal = v < 25;
+        if (oscuro) { x.fillStyle = `rgba(4,8,30,${sin(t * 23) > .96 ? .2 : .42})`; x.fillRect(r.x, r.y, r.w, r.h); } // sin energía casi no hay luz
+        x.fillStyle = '#0b1428e6'; x.fillRect(r.x, r.y, r.w, 46); x.textAlign = 'left'; x.font = '24px T'; x.fillStyle = '#ffd76a'; x.fillText(s.nombre, r.x + 10, r.y + 28); const an = x.measureText(s.nombre).width; x.font = '19px B'; x.fillText('★'.repeat(d?.nivel ?? 1), r.x + 16 + an, r.y + 26); x.textAlign = 'right'; x.font = '21px T'; x.fillStyle = '#fff'; if (d) x.fillText(`${d.hay}/${d.cupo}`, r.x + r.w - 10, r.y + 27);
+        const [ic, vn] = VITAL[s.o]; x.font = '20px B'; x.fillStyle = mal ? '#ff9b8a' : '#cfe0ff'; x.fillText(`${ic} ${vn} ${v}%`, r.x + r.w - 96, r.y + 27);
+        x.fillStyle = '#ffffff30'; x.fillRect(r.x, r.y + 36, r.w, 10); x.fillStyle = mal ? '#ff5a48' : v < 50 ? '#ffb52e' : '#35d088'; x.fillRect(r.x, r.y + 36, r.w * v / 100, 10); x.textAlign = 'center';
+        if (mal && !arde && sin(t * 5) > -.3) { x.font = '26px T'; const q = `¡FALTA ${vn}!`, w = x.measureText(q).width + 26; x.fillStyle = '#c93a3a'; x.fillRect(r.x + r.w / 2 - w / 2, r.y + 56, w, 38); x.fillStyle = '#fff'; x.fillText(q, r.x + r.w / 2, r.y + 84); }
+        // Por turnos, quién hace qué: así cada persona ve la palabra que le toca
+        const y0 = r.y + r.h - 32, quien = l.filter((p) => !p.fuera)[(t / 3 | 0) % max(1, l.filter((p) => !p.fuera).length)]; x.fillStyle = '#0b1428e6'; x.fillRect(r.x, y0, r.w, 32); x.font = '22px B'; x.fillStyle = quien ? '#fff' : '#ffc4bb'; x.fillText(quien ? `${quien.jefe ? '👑' : '🛠️'} ${corto(quien.u, 15)}: escribe ${quien.palabra ?? s.verbo} ${quien.van ?? 0}/3` : '¡Nadie cuida esta sala!', r.x + r.w / 2, y0 + 24);
         const mejora = { chef: ['estufa', '♨️'], campo: ['invernadero', '🍅'], medico: ['botiquin', '🧰'], guerra: ['radio', '📡'] }[s.o]; if (mejora && est?.mejoras.includes(mejora[0])) { x.font = '34px B'; x.fillStyle = '#fff'; x.fillText(mejora[1], r.x + r.w - 28, r.y + 76); }
         const sobran = l.filter((p) => !p.cabe).length; if (sobran) { x.font = '24px B'; x.fillStyle = '#ffd76a'; x.fillText(`+${sobran}`, r.x + 28, r.y + 66); }
         if (cam.s > 1.6) { const lleno = l.length > 8, toca = 2 - ((t / 2.5 | 0) % 3); x.font = lleno ? '13px B' : '15px B'; for (const p of l) { if (!p.listo || p.fuera || (lleno && p.fila !== toca)) continue; const n = corto(p.u, lleno ? 10 : 13), an2 = x.measureText(n).width + 10; x.fillStyle = '#0b1428d8'; x.fillRect(p.px - an2 / 2, p.py - 12, an2, 19); x.fillStyle = p.aprendiz ? '#ffd76a' : '#fff'; x.fillText(n, p.px, p.py + 3); } }

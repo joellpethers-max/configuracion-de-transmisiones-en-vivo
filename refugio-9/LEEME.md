@@ -11,27 +11,33 @@ Quedan 30 días de nieve y quien siga fuera no lo cuenta. La gente del chat pide
 5. **Nadie entra sin permiso.** Con poca fila, el sargento entrevista a uno. Con 5 o más esperando, recibe a **grupos de hasta 6 en la puerta**: todos contestan en el chat, decide uno por uno y solo cruzan los aceptados.
 
 ## Dentro del búnker
-Quien entra va a su sala y se le ve trabajar. Para trabajar escribe su tarea en el chat:
+Quien entra va a su sala y recibe una **tarea personal** según lo que contó (si dijo que toca la guitarra, le toca TOCAR). Se hace escribiendo su palabra 3 veces, una cada 8 segundos:
 
-| Sala | Escribe |
-|---|---|
-| Enfermería | CURAR |
-| Cocina | COCINAR |
-| Taller | REPARAR |
-| Guardia | VIGILAR |
-| Huerto | REGAR |
-| Salón | CANTAR |
+| Sala | Mantiene viva | Tareas |
+|---|---|---|
+| Enfermería | Salud | CURAR, VENDAR, ABRIGAR, LIMPIAR |
+| Cocina | Comida | COCINAR, PELAR, AMASAR, SERVIR |
+| Taller | Energía | REPARAR, SOLDAR, MARTILLAR, APRETAR |
+| Guardia | Defensa | VIGILAR, PATRULLAR, ALUMBRAR, CERRAR |
+| Huerto | Cosecha | REGAR, SEMBRAR, COSECHAR, ABONAR |
+| Salón | Ánimo | CANTAR, BAILAR, TOCAR, CONTAR |
 
-- Cada tarea sube las **reservas** y hace avanzar la **obra**. Se puede repetir cada 8 segundos.
+- **MI TAREA**: enseña en pantalla tu ficha con tu nivel y tu palabra. Cada dos tareas terminadas se sube de nivel (hasta 5), y quien más hace en cada sala es su **jefe** 👑.
+- **Barras de las salas**: bajan cada día y suben con las tareas. Vacías hacen perder reservas; llenas las regalan. Sin energía, el refugio se queda a oscuras. Las salas suben de nivel (★) con las tareas terminadas.
+- **Decisiones** cada 5 turnos: sale una historia y el chat vota **1** o **2**. Lo elegido cambia las salas.
+- **Clima**: cambia cada tres días y ayuda o complica a una sala.
+- Cada tarea sube las **reservas** y hace avanzar la **obra**.
 - Quien entró sin oficio es **aprendiz**: después de 3 tareas ya cuenta como persona necesaria.
-- **EXPLORAR**: sale a la nieve y vuelve dos turnos después con comida, con nada o corriendo de un alce.
+- **EXPLORAR**: hasta 5 personas salen juntas y vuelven dos turnos después. Si va bien, descubren un lugar del **mapa**: bosque, gasolinera, lago, hospital, pueblo y faro.
 - **Obras**, en este orden: estufa grande, invernadero, almacén de emergencia y torre de radio. Cada una da una ventaja.
 - **Emergencias** cada 7 turnos: fuego, generador, gripe, lobos, helada o tristeza. **Todo el chat** ayuda escribiendo la palabra que sale en pantalla; también cuentan los likes y los regalos. A veces es un **apagón**, que se arregla con likes.
 - **Recuento** cada 5 días: uno puede ser un Imitador. El chat escribe el **nombre** de quien sospecha y el más acusado sale. Descubrirlo devuelve comida; si se queda, roba reservas y se lleva a alguien.
 
-- **Regalos como tarea**: si ya estás dentro, cualquier regalo es una gran tarea: +8 de reservas, adelanta la obra y el aprendiz aprende su oficio.
+- **Regalos como tarea**: si ya estás dentro, una rosa (o cualquier regalo) termina tu tarea al instante: +8 de reservas, adelanta la obra y el aprendiz aprende su oficio.
 - **Colectas** cada 9 turnos: energía, cena, vendas, semillas, tablas o una fiesta. Los regalos llenan mucho la barra, pero **también se completa gratis** con la palabra y con likes. Si no se llega, no se pierde nada.
 - **Misiones**: acertijos, códigos, letras revueltas, cuentas, contar lobos… Salen cada 4 turnos y cuando no hay fila. Gana quien acierta primero: +5 de reservas si está dentro, o +20 puntos para entrar si está fuera.
+
+**Los regalos son opcionales:** todo se puede hacer gratis; solo sirven para ir más rápido.
 
 **Solo juega gente real.** El juego no inventa personas ni comentarios (solo lo hace `probar-demo.bat`, para probar). Si nadie pide entrar, el sargento llama a la gente y lanza misiones, y cada 10 tareas hacen avanzar medio día. Quién es Imitador se sortea: no depende de lo que escriba la persona.
 
@@ -54,7 +60,7 @@ Quien entra va a su sala y se le ve trabajar. Para trabajar escribe su tarea en 
 
 ## Ajustes y moderación
 - Tiempos, dificultad, regalos y palabras prohibidas: `config.json`. Para que entre menos gente, sube `notaMinima`. Para que sea más fácil ganar, baja `genteNecesaria` o `gastoPorDia`.
-- Frases, oficios, objetos y excusas que entiende el sargento: `contenido.js`.
+- Frases, oficios, objetos y excusas que entiende el sargento: `contenido.js`. Tareas, clima, mapa y decisiones: `mundo.js`.
 - Para expulsar a alguien, escribe `bloquear nombre` en la ventana negra.
 - Arriba a la izquierda pone 🟢 CHAT cuando está conectado al directo. Si algo falla, mira `registro.txt`.
 - No cierres la ventana negra: es el motor. Si se para, vuelve a arrancar solo.

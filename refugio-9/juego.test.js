@@ -5,6 +5,7 @@ import { Juego } from './juego.js';
 import { pensar, analizar } from './cerebro.js';
 import { EMERGENCIAS, COLECTAS, limpio } from './contenido.js';
 import { crearMision } from './misiones.js';
+import { TAREAS } from './mundo.js';
 import { nombre } from './tiktok.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url), 'utf8')), TODOS = ['medico', 'chef', 'obrero', 'guerra', 'campo', 'musica'];
 const nuevo = (g) => new Juego(config, g);
@@ -81,7 +82,7 @@ test('en pantalla sale el nombre del chat', () => {
 test('tareas: cada quien trabaja en su sala, y el aprendiz aprende', () => {
   const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', null]); const antes = j.reservas, b = j.residentes[1];
   assert.ok(b.aprendiz); assert.equal(j.necesarios(), 1);
-  assert.equal(j.comentar('ana', '¡COCINAR!').tipo, 'tarea'); assert.equal(j.reservas, antes + 1); assert.equal(j.comentar('ana', 'cocinar').tipo, 'nada'); assert.match(j.comentar('ana', 'regar').texto, /COCINAR/);
+  assert.equal(j.comentar('ana', '¡COCINAR!').tipo, 'tarea'); assert.equal(j.reservas, antes + 1); assert.equal(j.comentar('ana', 'cocinar').tipo, 'nada'); assert.match(j.comentar('ana', 'regar').texto, new RegExp(j.encargoDe(j.residentes[0]).palabra));
   b.oficio = 'campo'; for (let i = 0; i < 3; i++) { b.ultima = 0; assert.equal(j.comentar('beto', 'regar').aprendio, i === 2); } assert.equal(j.necesarios(), 2);
 });
 test('emergencia: ayuda todo el chat, con tope por persona', () => {
@@ -102,9 +103,22 @@ test('sin nadie nuevo, el trabajo de la gente hace pasar los días', () => {
 test('con 4 espectadores se puede ganar trabajando', () => {
   let g = 0; for (let k = 0; k < 100; k++) { const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', 'campo'], ['caro', 'medico'], ['dani', 'obrero']); while (!j.acabo()) { for (const p of j.residentes) if (Math.random() < .5) { p.ultima = 0; j.comentar(p.usuario, { chef: 'cocinar', campo: 'regar', medico: 'curar', obrero: 'reparar' }[p.oficio]); } if (Math.random() < .12) { const m = j.abrirMision(); j.comentar('ana', m.respuesta); j.cerrarMision(); } if (j.jornada()) j.terminarObra(); } g += j.terminar().gano; } console.log(JSON.stringify({ cuatro: g })); assert.ok(g > 55);
 });
+test('tarea personal: según lo que contó, sube de nivel, y una rosa la termina', () => {
+  const j = nuevo(); j.comentar('ana', 'soy chef y pelo papas'); j.siguiente(); atender(j, 'entra', 'chef'); const p = j.residentes[0]; assert.match(j.encargoDe(p).palabra, /COCINAR|PELAR/);
+  for (const [o, l] of Object.entries(TAREAS)) for (const x of l) { assert.ok(x.re.test(limpio(x.palabra)), x.palabra); assert.equal(l.filter((y) => y.re.test(limpio(x.palabra))).length, 1, x.palabra); p.oficio = o; p.encargo = { i: l.indexOf(x), van: 0 }; p.ultima = 0; assert.equal(j.comentar('ana', `¡${x.palabra}!`).personal, true, x.palabra); }
+  p.oficio = 'chef'; p.cumplidas = 1; p.encargo = { i: 1, van: 0 }; const v = j.vitales.chef; let r; for (let i = 0; i < 3; i++) { p.ultima = 0; r = j.comentar('ana', 'pelando'); } assert.deepEqual([r.van, r.cumplio, r.sube, r.nivel], [3, true, true, 2]); assert.equal(j.vitales.chef, v + 11); assert.notEqual(r.ahora, 'PELAR');
+  const g = j.regalo('ana', 1); assert.ok(g.cumplio && g.dentro); assert.equal(j.comentar('ana', 'mi tarea').tipo, 'aviso'); assert.deepEqual(j.fichas, ['ana']); assert.ok(j.ficha('ana').jefe); assert.equal(j.comentar('ana', 'tengo que contarles algo a todos').tipo, 'dentro');
+  const k = nuevo(JSON.parse(JSON.stringify(j.guardar()))); assert.equal(k.encargoDe(k.residentes[0]).palabra, j.encargoDe(p).palabra); assert.deepEqual(k.vitales, j.vitales);
+});
+test('decisiones: un voto por persona y cambia el mundo', () => {
+  for (let i = 0; i < 40; i++) { const j = nuevo(), d = j.abrirDecision(); assert.ok(d.opciones.every((o) => o.texto && o.efecto)); j.comentar('a1', '1'); j.comentar('a1', '2'); j.comentar('b1', '¡2!'); j.comentar('c1', 'uno'); const r = j.cerrarDecision(); assert.deepEqual([r.gana, r.votos], [1, [1, 2]]); assert.equal(j.cola.length, 0); assert.ok(Object.values(j.vitales).every((v) => v >= 0 && v <= 100)); }
+});
+test('una partida guardada con la versión anterior sigue funcionando', () => {
+  const j = nuevo({ reservas: 50, turno: 9, fuera: 2, residentes: [{ usuario: 'ana', motivo: 'soy chef', oficio: 'chef', hechas: 2 }] }); assert.equal(j.vitales.chef, 60); assert.ok(j.gente()[0].palabra); assert.equal(j.estado().clima.id, 'nieve'); assert.equal(j.comentar('ana', 'cocinar').tipo, 'tarea');
+});
 test('expediciones y obras', () => {
-  const j = nuevo(); meter(j, ['ana', 'guerra'], ['beto', 'chef']); assert.equal(j.comentar('ana', 'quiero explorar').tipo, 'explora'); assert.equal(j.comentar('beto', 'explorar').tipo, 'aviso'); assert.equal(j.volverExpedicion(), null); assert.ok(j.gente()[0].fuera);
-  j.turno += 2; assert.equal(j.volverExpedicion().usuario, 'ana'); j.obra = 104; assert.equal(j.terminarObra().id, 'estufa'); assert.equal(j.obra, 4); assert.equal(j.terminarObra(), null);
+  const j = nuevo(); meter(j, ['ana', 'guerra'], ['beto', 'chef']); assert.equal(j.comentar('ana', 'quiero explorar').tipo, 'explora'); assert.equal(j.comentar('beto', 'explorar').equipo, 2); assert.equal(j.comentar('beto', 'explorar').tipo, 'aviso'); assert.equal(j.volverExpedicion(), null); assert.ok(j.gente()[0].fuera);
+  j.turno += 2; j.mejoras = ['radio']; const v = j.volverExpedicion(); assert.deepEqual([v.equipo, v.descubre, j.lugar], [['ana', 'beto'], 'BOSQUE', 1]); j.mejoras = []; j.obra = 104; assert.equal(j.terminarObra().id, 'estufa'); assert.equal(j.obra, 4); assert.equal(j.terminarObra(), null);
 });
 test('colecta: los regalos llenan mucho, pero también se completa gratis', () => {
   const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', null]); let c = j.abrirColecta(); j.regalo('beto', 1); assert.equal(c.van, 5); assert.ok(!j.residentes[1].aprendiz); j.gustar(16); assert.equal(c.van, 7); j.comentar('fuera1', c.palabra); assert.equal(c.van, 8);

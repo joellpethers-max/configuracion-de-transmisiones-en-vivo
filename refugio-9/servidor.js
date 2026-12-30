@@ -6,6 +6,7 @@ import { setTimeout as pausa } from 'node:timers/promises';
 import { Juego } from './juego.js';
 import { pensar, llamar, charlar } from './cerebro.js';
 import { CIERRE, SALAS, elegir, nombres } from './contenido.js';
+import { LUGARES } from './mundo.js';
 
 const ruta = (f) => new URL(f, import.meta.url);
 try { process.loadEnvFile(ruta('.env')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -58,7 +59,7 @@ const pantallas = new Set();
 const enviar = (tipo, datos = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...datos, tipo })}\n\n`); };
 const estado = () => enviar('estado', juego.estado());
 const gente = () => enviar('gente', { lista: juego.gente() });
-const inicio = () => ({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos, lista: juego.gente(), salas: Object.entries(SALAS).map(([oficio, x]) => ({ oficio, sala: x.sala, verbo: x.verbo })) });
+const inicio = () => ({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos, lugaresMapa: LUGARES.map(({ icono, nombre }) => ({ icono, nombre })), lista: juego.gente(), salas: Object.entries(SALAS).map(([oficio, x]) => ({ oficio, sala: x.sala, verbo: x.verbo })) });
 
 const puerto = Number(process.env.PUERTO) || 3009;
 const url = `http://localhost:${puerto}`;
@@ -104,6 +105,7 @@ const pronto = () => { aviso ??= setTimeout(() => {
   novedades = [];
   if (juego.acusaciones) enviar('acusados', { votos: juego.acusados() });
   if (juego.apagon) enviar('apagonVa', juego.apagon);
+  if (juego.decision) enviar('votosVa', juego.votos());
   if (juego.emergencia) enviar('emergenciaVa', { van: juego.emergencia.van, meta: juego.emergencia.meta });
 }, 250); };
 let contesto = null; // corta la espera cuando la persona responde
@@ -122,10 +124,10 @@ const oyentes = {
     if (r.tipo === 'aviso') novedades.push(r.texto);
     if (r.tipo === 'tarea' || r.tipo === 'ayuda') {
       enviar(r.tipo, r);
-      if (r.tipo === 'tarea') novedades.push(r.aprendio ? `🎓 ¡${u} ya domina ${SALAS[r.oficio].sala}!` : `${'⭐'.repeat(Math.min(3, Math.ceil(r.hechas / 3)))} ${u} trabaja en ${SALAS[r.oficio].sala}: ${r.hechas}`);
+      if (r.tipo === 'tarea') novedades.push(r.aprendio ? `🎓 ¡${u} ya domina ${SALAS[r.oficio].sala}!` : r.sube ? `⭐ ¡${u} sube a nivel ${r.nivel}!` : r.cumplio ? `✅ ${u} terminó. Ahora: ${r.ahora}` : r.personal ? `🛠️ ${u}: ${r.palabra} ${r.van}/${r.meta}` : `🛠️ ${u} ayuda en ${SALAS[r.oficio].sala}. Su tarea: ${r.ahora}`);
       if (r.aprendio) gente();
     }
-    if (r.tipo === 'explora') { enviar('explora', r); novedades.push(`🥾 ${u} sale a explorar la nieve`); }
+    if (r.tipo === 'explora') { enviar('explora', r); novedades.push(r.equipo > 1 ? `🥾 ${u} se une a la expedición (${r.equipo}/5)` : `🥾 ${u} sale a explorar. ¡Únete: EXPLORAR!`); }
     if (r.tipo === 'dentro') { enviar('burbuja', { usuario: u, texto: r.texto.slice(0, 48) }); charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
     pronto();
   },
@@ -178,7 +180,7 @@ async function turno(p) {
   await esperar(dentro ? 2600 : 2700);
   if (!dentro) return;
   gente(); // se le ve llegar a su sala, con su tarea
-  enviar('instala', { usuario: nombre, oficio, sala: SALAS[oficio].sala, verbo: SALAS[oficio].verbo, aprendiz: p.aprendiz });
+  enviar('instala', { ...juego.ficha(nombre), aprendiz: p.aprendiz });
   await esperar(3400);
 }
 
@@ -204,7 +206,7 @@ async function turnoGrupo() {
   await esperar(4200);
   if (!pasan.length) return;
   gente();
-  enviar('instalan', { lista: pasan.map((p) => ({ usuario: p.usuario, sala: SALAS[p.oficio].sala, verbo: SALAS[p.oficio].verbo })) });
+  enviar('instalan', { lista: pasan.map((p) => ({ usuario: p.usuario, sala: SALAS[p.oficio].sala, verbo: juego.ficha(p.usuario)?.palabra ?? SALAS[p.oficio].verbo })) });
   await esperar(4600);
 }
 
@@ -233,9 +235,28 @@ const voz = (texto) => enviar('voz', { texto }); // el sargento por el altavoz, 
 // Lo que pasa dentro al acabar cada turno: vuelve la expedición o se termina una obra
 async function vidaDentro() {
   const x = juego.volverExpedicion();
-  if (x) { gente(); estado(); enviar('vuelve', x); voz(`${deViva(x.usuario)} ${x.texto}`); await esperar(3800); }
+  if (x) { gente(); estado(); enviar('vuelve', x); voz(x.descubre ? `¡Descubrimos: ${x.descubre.toLowerCase()}! ${x.texto}` : x.texto); await esperar(3800); }
   const m = juego.terminarObra();
   if (m) { estado(); enviar('mejora', m); voz(`¡Obra terminada! ${m.nombre.toLowerCase()}`); await esperar(3800); }
+  const n = juego.siguienteNovedad();
+  if (n) { estado(); enviar(n.tipo, n); voz(n.tipo === 'clima' ? `${n.nombre.toLowerCase()}. ${n.texto}` : `¡${n.sala.toLowerCase()} sube a nivel ${n.nivel}!`); await esperar(4200); }
+  // Quien preguntó «mi tarea» sale en grande, si la fila lo permite
+  const f = juego.cola.length < 10 && juego.ficha(juego.fichas.shift());
+  if (f) { enviar('ficha', f); await esperar(4000); }
+  if (juego.cola.length < 8 && Date.now() - ultimaGuia > 150_000 / ritmo) await guia();
+}
+let ultimaGuia = 0;
+async function guia() { ultimaGuia = Date.now(); enviar('guia', { dias: config.dias, meta: juego.meta }); await esperar(7000); }
+
+// Una historia y dos caminos: vota todo el chat, y lo elegido cambia las salas
+async function decision() {
+  const d = juego.abrirDecision();
+  enviar('decision', { ...d, segundos: config.segundosDecision / ritmo });
+  voz(`${d.titulo.toLowerCase()}. Uno: ${d.opciones[0].texto}. Dos: ${d.opciones[1].texto}. ¡Voten!`);
+  await esperar(config.segundosDecision * 1000);
+  const f = juego.cerrarDecision();
+  estado(); guardar(); enviar('finDecision', f); voz(f.fin);
+  await esperar(4400);
 }
 
 async function recuento() {
@@ -302,6 +323,7 @@ async function jugada() {
   if (juego.tocaApagon()) await apagon();
   else if (juego.tocaEmergencia()) await emergencia();
   else if (juego.tocaColecta()) await emergencia(true);
+  else if (juego.tocaDecision()) await decision();
   else if (juego.turno % config.turnosEntreMisiones === 0) { await mision(); ultimaMision = Date.now(); }
   if (juego.tocaRecuento()) await recuento();
 }
@@ -314,9 +336,10 @@ for (;;) {
     enviar('nuevoInvierno', { invierno: juego.invierno });
     estado();
     await esperar(2500);
+    await guia();
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
-    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = null; juego.grupo = []; juego.escucha = false;
+    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = juego.decision = null; juego.grupo = []; juego.escucha = false;
     enviar('inicio', inicio());
     await esperar(1000);
   }

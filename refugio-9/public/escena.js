@@ -84,7 +84,7 @@ export function crearEscena(canvas, lienzoRefugio) {
   async function caminar(p, x, z, seg, final) { const a = p.g.position.clone(), r = Math.atan2(x - a.x, z - a.z); p.modo = 'camina'; await mover(seg, (k) => { p.g.position.set(a.x + (x - a.x) * k, a.y, a.z + (z - a.z) * k); p.g.rotation.y += (r - p.g.rotation.y) * .18; }); if (final !== undefined) { p.modo = 'quieto'; const r0 = p.g.rotation.y; await mover(.25, (k) => { p.g.rotation.y = r0 + (final - r0) * k; }); } }
   const pos = { grupo: [[1, 1.9, 14.6], [.76, 1.55, 0]], dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
   const cp = new T.Vector3(...pos.dos[0]), cm = new T.Vector3(...pos.dos[1]), v1 = new T.Vector3(), v2 = new T.Vector3();
-  const ajuste = { px: 1080, dpr: Number(op.get('nitidez')) || Math.min(devicePixelRatio, alta ? 2 : 1) };
+  const ajuste = { px: 1080, dpr: Number(op.get('nitidez')) || Math.min(devicePixelRatio, 2) };
   function tam() { R.setPixelRatio(ajuste.dpr); R.setSize(ajuste.px, ajuste.px * 16 / 9, false); lienzoRefugio.width = canvas.width; lienzoRefugio.height = canvas.height; }
 
   const api = {
@@ -155,7 +155,7 @@ export function crearEscena(canvas, lienzoRefugio) {
     R.setScissorTest(false); R.setViewport(0, 0, canvas.width / d, H);
   }
   let espera = 0; const encargos = [], refugio = crearRefugio(lienzoRefugio, { encargar: (f) => encargos.push(f), imprimir, posturas, crear: crearVisitante, quitar, anchoLienzo: () => canvas.width }); api.refugio = refugio;
-  let fps = 0, peor = 0, pico = 0, dia = 0, metaDia = 0, cuadros = 0, desde = performance.now(), antes = desde; const cNoche = new T.Color('#0d1a33'), cDia = new T.Color('#f3a87a'), nNoche = new T.Color('#14264a'), nDia = new T.Color('#e8a184');
+  let lento = 0, fps = 0, peor = 0, pico = 0, dia = 0, metaDia = 0, cuadros = 0, desde = performance.now(), antes = desde; const cNoche = new T.Color('#0d1a33'), cDia = new T.Color('#f3a87a'), nNoche = new T.Color('#14264a'), nDia = new T.Color('#e8a184');
   function paso(ahora) {
     if (ahora - antes < 30) return; // 30 por segundo: lo mismo que emite el directo, y deja aire a LIVE Studio
     pico = Math.max(pico, ahora - antes); const dt = Math.min(.1, (ahora - antes) / 1000); antes = ahora; t += dt;
@@ -179,8 +179,8 @@ export function crearEscena(canvas, lienzoRefugio) {
     if (retrato) fotografiar(); R.render(S, cam); refugio.ocultar(); api.alPintar?.(); medir(ahora);
   }
   function medir(ahora) {
-    // Si el ordenador no llega a 27 cuadros, dibuja con menos píxeles
-    if (++cuadros === 60) { fps = 60000 / (ahora - desde); peor = pico; pico = 0; if (!alta && !op.has('nitidez') && ahora > 9000 && fps < 27 && ajuste.dpr > .6) { ajuste.dpr = Math.max(.6, ajuste.dpr * .85); tam(); } cuadros = 0; desde = ahora; }
+    // Si el ordenador pasa seis segundos por debajo de 26 cuadros, dibuja con menos píxeles
+    if (++cuadros === 60) { fps = 60000 / (ahora - desde); peor = pico; pico = 0; if (!alta && !op.has('nitidez') && ahora > 15000 && ajuste.dpr > .6 && (lento = fps < 26 ? lento + 1 : 0) > 2) { lento = 0; ajuste.dpr = Math.max(.6, ajuste.dpr * .88); tam(); } cuadros = 0; desde = ahora; }
   }
   fundir(F); fundir(I);
   // Prepara las dos salas al cargar: así el primer recuento no da un tirón

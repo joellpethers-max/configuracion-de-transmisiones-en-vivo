@@ -12,8 +12,9 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
   cada(() => {
     if (juego.emergencia) { alComentar(al(NOMBRES), juego.emergencia.palabra); if (juego.emergencia.colecta && Math.random() < .12) alRegalar(juego.residentes.length ? al(juego.residentes).usuario : al(NOMBRES), al([1, 5, 10])); return alGustar(5); }
     if (juego.grupo.length) for (const p of juego.grupo) if (!p.respuesta && Math.random() < .25) alComentar(p.usuario, al([...MOTIVOS, ...RESPUESTAS]));
-    if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([SALAS[p.oficio].verbo, SALAS[p.oficio].verbo, 'explorar', 'qué rico huele', 'tengo sueño jaja'])); }
+    if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([juego.encargoDe(p).palabra, juego.encargoDe(p).palabra, SALAS[p.oficio].verbo, 'explorar', 'mi tarea', 'qué rico huele', 'tengo sueño jaja'])); }
     if (juego.mision && Math.random() < .2) alComentar(al(NOMBRES), juego.mision.respuesta);
+    if (juego.decision) alComentar(al(NOMBRES), al(['1', '2', '1']));
     if (juego.acusaciones) alComentar(al(NOMBRES), juego.elenco[0] ? al(juego.elenco).usuario : 'nadie');
     else if (juego.escucha) Math.random() < .3 ? alComentar(juego.ventana.usuario, al(RESPUESTAS)) : alComentar(al(NOMBRES), al(['sí, que entre', 'no, miente', 'dale']));
   }, 1500);
