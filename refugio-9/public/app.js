@@ -8,7 +8,7 @@ const E = crearEscena($('c'), $('b')), B = E.refugio;
 const recorte = location.hash === '#ventana', ARRIBA = recorte ? 150 : 0, ALTO = recorte ? 1330 : 1920;
 const ajustar = () => { const s = Math.min(innerWidth / 1080, innerHeight / ALTO); $('e').style.transform = `scale(${s}) translate(-50%,${-ARRIBA}px)`; E.medida(1080 * s); };
 addEventListener('resize', ajustar); ajustar();
-if (recorte) setTimeout(() => resizeTo(Math.round(innerHeight * 1080 / ALTO) + outerWidth - innerWidth, outerHeight), 800);
+if (recorte) for (const ms of [800, 1800]) setTimeout(() => { const w = Math.round(innerHeight * 1080 / ALTO); if (Math.abs(w - innerWidth) > 5) resizeTo(w + outerWidth - innerWidth, outerHeight); }, ms); // sin bordes a los lados
 const on = (i, v = true) => $(i).classList.toggle('on', v), pon = (i, t) => { $(i).textContent = t; };
 
 // ---- Sonido: en la ventana de iniciar.bat suena solo; en otras espera al primer clic ----
