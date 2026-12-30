@@ -418,12 +418,13 @@ export class Juego {
   // Todo lo que el sargento necesita para decidir. final: ya no puede volver a preguntar
   caso(final = false, p = this.ventana) {
     const m = this.memoria.get(p.usuario), tarde = Boolean(p.previo);
-    return { motivo: p.previo ?? p.motivo, respuesta: tarde ? p.motivo : p.respuesta ?? '', antes: m?.oficio ?? null, intento: p.intento, bonus: p.bonus ?? 0, fiel: p.fiel ?? 0, ...this.balance(), ...this.situacion(), minima: this.config.notaMinima, rapido: final || tarde, esperada: final };
+    return { motivo: p.previo ?? p.motivo, respuesta: tarde ? p.motivo : p.respuesta ?? '', antes: m?.oficio ?? null, examen: p.examen ?? null, racha: this.racha ?? 0, intento: p.intento, bonus: p.bonus ?? 0, fiel: p.fiel ?? 0, ...this.balance(), ...this.situacion(), minima: this.config.notaMinima, rapido: final || tarde, esperada: final };
   }
   // El permiso siempre lo da el sargento: nadie entra sin pasar por aquí
   resolver({ accion, oficio, reserva = 0 }, p = this.ventana) {
     const solo = p === this.ventana, lleno = this.residentes.length >= this.config.maximoTripulacion;
     const dentro = accion === 'entra' && !this.bloqueados.has(p.usuario) && !lleno;
+    this.racha = dentro ? Math.max(this.racha ?? 0, 0) + 1 : Math.min(this.racha ?? 0, 0) - 1; // cuántos seguidos
     this.memoria.set(p.usuario, { oficio, motivo: p.motivo, callado: !dentro && solo && this.escucha && !p.respuesta });
     if (this.memoria.size > 3000) this.memoria.delete(this.memoria.keys().next().value);
     if (solo) { this.ventana = null; this.opiniones = null; this.escucha = false; this.vinoGrupo = 0; } else p.visto = true;

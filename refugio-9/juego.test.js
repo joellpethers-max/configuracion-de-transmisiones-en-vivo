@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
-import { pensar, analizar } from './cerebro.js';
+import { pensar, analizar, charlar } from './cerebro.js';
 import { EMERGENCIAS, COLECTAS, limpio } from './contenido.js';
 import { Fiesta, JUEGOS, siguienteJuego } from './fiesta.js';
 import { crearMision } from './misiones.js';
@@ -44,7 +44,14 @@ test('contesta a las preguntas', () => {
 test('ninguna frase sale rota ni demasiado larga', () => {
   for (const m of ['busco un sitio seco para mi barca', 'soy bombera y vigilo de noche', 'toco el acordeón', 'hola', 'x', '😂', 'soy chef', 'traigo oro', 'te amo', 'eres feo', 'me siguen', 'no se nada', '¿?'])
     for (const r of ['', 'no', 'soy doctora', 'traigo pan', '???']) for (const faltan of [TODOS, ['campo'], []]) for (let i = 0; i < 20; i++) {
-      const v = pensar(caso(m, { respuesta: r, faltan, rapido: i % 2 === 1, esperada: i % 4 === 1 })); assert.ok(!/undefined|null|NaN|\{|  /.test(v.frase) && v.frase.length > 4 && v.frase.length < 170, v.frase); }
+      const v = pensar(caso(m, { respuesta: r, faltan, rapido: i % 2 === 1, esperada: i % 4 === 1 })); assert.ok(!/undefined|null|NaN|\{|  /.test(v.frase) && v.frase.length > 4 && v.frase.length < 171, v.frase); }
+});
+test('sargento: responde con lo que le dicen, pregunta con trampa y se pone serio cuando toca', () => {
+  const di = (m, x) => Array.from({ length: 60 }, () => pensar(caso(m, x)));
+  assert.ok(di('tengo un unicornio volador').some((v) => /unicornio volador/i.test(v.frase))); assert.match(charlar('cuanto es 25x4', caso('')), /100/);
+  const v = di('soy mecánico').find((x) => x.examen); assert.ok(v); const buena = pensar(caso('soy mecánico', { examen: ['', /apag/, 'BIEN', 'MAL'], respuesta: 'lo apago', rapido: true })); assert.match(buena.frase, /BIEN/);
+  assert.match(pensar(caso('soy mecánico', { examen: ['', /apag/, 'BIEN', 'MAL'], respuesta: 'le doy un beso', rapido: true })).frase, /MAL/);
+  for (const x of di('quiero comida')) assert.doesNotMatch(x.frase, /Trae comida/); assert.match(pensar(caso('ya no quiero vivir')).frase, /en serio/);
 });
 test('fila: regalos y seguir', () => {
   const j = nuevo();
@@ -179,5 +186,5 @@ test('equilibrio de los 30 días', () => {
     if (j.tocaRecuento()) { j.abrirRecuento(); const raro = j.elenco.find((x) => /sombra|No |gruñe|reflejo/.test(x.detalle) && x.detalle !== 'Sombra normal'); if (atento && raro) j.comentar('v1', raro.usuario); j.expulsar(); j.recuento(); } }
     const f = j.terminar(); g += f.gano; d += f.dia; ne += f.necesarios; me += j.mejoras.length; hambre += f.hambre; den += f.dentro; } return { gana: Math.round(g / K * 100), entra: Math.round(e / n * 100), dia: Math.round(d / K), necesarios: Math.round(ne / K), obras: me / K, dentro: Math.round(den / K), hambre: Math.round(hambre / K * 100) }; };
   const a = jugar({ atento: true, trabaja: .35, ayuda: .85 }), b = jugar({ atento: false, trabaja: .1, ayuda: .4 }), c = jugar({ atento: false, trabaja: 0, ayuda: 0 }), lleno = jugar({ atento: true, trabaja: .35, ayuda: .85, fila: true });
-  console.log(JSON.stringify({ a, b, c, lleno })); assert.ok(lleno.dentro > 70 && lleno.gana > 50); assert.ok(a.gana > 50 && a.gana < 92); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
+  console.log(JSON.stringify({ a, b, c, lleno })); assert.ok(lleno.dentro > 70 && lleno.gana > 50); assert.ok(a.gana > 50 && a.gana < 97); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
 });

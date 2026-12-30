@@ -60,10 +60,11 @@ const archivo = (camino) => {
 // Ventana propia, vertical y sin barras. Las opciones evitan que se congele cuando otra ventana la tapa
 function abrirVentana(direccion) {
   const e = process.env;
-  const nav = [e.ProgramFiles, e['ProgramFiles(x86)'], e.LOCALAPPDATA].filter(Boolean)
-    .flatMap((d) => [`${d}\\Google\\Chrome\\Application\\chrome.exe`, `${d}\\Microsoft\\Edge\\Application\\msedge.exe`]).find((f) => existsSync(f));
+  // Edge primero: trae gratis las voces naturales en español. Si no está, Chrome
+  const casas = [e['ProgramFiles(x86)'], e.ProgramFiles, e.LOCALAPPDATA].filter(Boolean), nav = [...casas.map((d) => `${d}\\Microsoft\\Edge\\Application\\msedge.exe`), ...casas.map((d) => `${d}\\Google\\Chrome\\Application\\chrome.exe`)].find((f) => existsSync(f));
+    
   if (!nav) return spawn('cmd', ['/c', 'start', '', direccion]);
-  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\juego-tiktok-live`, '--window-size=701,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check',
+  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\juego-tiktok-live${nav.includes('Edge') ? '-edge' : ''}`, '--window-size=701,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'],
   { detached: true, stdio: 'ignore' }).unref();
 }
@@ -71,7 +72,7 @@ const pantallas = new Set();
 const enviar = (tipo, datos = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...datos, tipo })}\n\n`); };
 const estado = () => enviar('estado', juego.estado());
 const gente = () => enviar('gente', { lista: juego.gente() });
-const inicio = () => ({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos, lugaresMapa: LUGARES.map(({ icono, nombre }) => ({ icono, nombre })), lista: juego.gente(), salas: Object.entries(SALAS).map(([oficio, x]) => ({ oficio, sala: x.sala, verbo: x.verbo })) });
+const inicio = () => ({ ...juego.estado(), tipo: 'inicio', regalos: config.regalos, voz: config.vozSargento, lugaresMapa: LUGARES.map(({ icono, nombre }) => ({ icono, nombre })), lista: juego.gente(), salas: Object.entries(SALAS).map(([oficio, x]) => ({ oficio, sala: x.sala, verbo: x.verbo })) });
 
 const puerto = Number(process.env.PUERTO) || 3009;
 const url = `http://localhost:${puerto}`;
@@ -84,6 +85,7 @@ const servidor = http.createServer((req, res) => {
     res.write(`data: ${JSON.stringify(inicio())}\n\n`);
     return;
   }
+  if (camino === '/dicho' && req.method === 'POST') { const id = Number(req.url.split('?')[1]); if (id === dicho.id) dicho.ya?.(); return res.writeHead(204).end(); }
   const a = archivo(camino);
   if (!a) return res.writeHead(404).end();
   try { const datos = readFileSync(ruta(a[0])); res.writeHead(200, { 'Content-Type': a[1], 'Cache-Control': 'no-cache' }).end(datos); } catch { res.writeHead(404).end(); }
@@ -169,10 +171,14 @@ else (await import('./tiktok.js')).conectarTikTok(usuario, { apiKey: process.env
 // En voz alta un nombre como «ana_2207» se dice «ana»
 const deViva = (n) => n.replace(/[^\p{L}\s]+/gu, ' ').trim() || 'forastero';
 const lectura = (t) => 600 + t.split(/\s+/).length * 250;
-async function decir(quien, t, tope = 9000) {
-  const texto = juego.permitido(t) ? t : quien === 'sargento' ? 'Mejor sigamos.' : 'Tengo mucho frío, sargento.', ms = Math.min(tope, lectura(texto));
-  enviar('dice', { quien, texto, ms });
-  await esperar(ms);
+// La pantalla avisa cuando la voz termina: así ninguna frase se corta a la mitad
+const dicho = { id: 0, ya: null };
+async function decir(quien, t) {
+  const texto = juego.permitido(t) ? t : quien === 'sargento' ? 'Mejor sigamos.' : 'Tengo mucho frío, sargento.', id = ++dicho.id, tope = 6000 + texto.length * 95, fin = new Promise((ok) => { dicho.ya = ok; });
+  enviar('dice', { quien, texto, id, ms: tope / ritmo });
+  const minimo = esperar(Math.min(quien === 'sargento' ? 4500 : 2200, lectura(texto)));
+  if (ritmo > 1 || !pantallas.size) await esperar(lectura(texto)); else await Promise.race([fin, pausa(tope)]);
+  await minimo; enviar('callado', { id }); await esperar(250);
 }
 
 async function turno(p) {
@@ -180,11 +186,11 @@ async function turno(p) {
   enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus, dias } });
   estado();
   await esperar(1000);
-  await decir('visitante', motivo, 3200);
+  await decir('visitante', motivo);
   let v = pensar(juego.caso());
   if (v.accion === 'duda') {
     // Mientras el sargento pregunta ya se puede contestar
-    juego.escuchar(); enviar('escucha', { segundos: 0 });
+    p.examen = v.examen; juego.escuchar(); enviar('escucha', { segundos: 0 });
     await decir('sargento', v.frase);
     if (!p.respuesta) {
       const segundos = juego.cola.length > 3 ? config.segundosRespuestaConFila : config.segundosRespuesta;
@@ -192,14 +198,14 @@ async function turno(p) {
       await Promise.race([esperar(segundos * 1000), new Promise((ok) => { contesto = ok; })]);
       contesto = null;
     }
-    if (p.respuesta) { await esperar(500); await decir('visitante', p.respuesta, 3000); }
+    if (p.respuesta) { await esperar(500); await decir('visitante', p.respuesta); }
     v = pensar(juego.caso(true));
   }
   juego.decidido = true;
   enviar('nota', { utilidad: v.nota, minima: config.notaMinima, bonus: p.bonus ?? 0 });
   await esperar(1300);
   const { dentro, lleno } = juego.resolver(v), oficio = p.oficio;
-  await decir('sargento', lleno && v.accion === 'entra' ? 'Me sirve, pero no queda ni una litera. Vuelva luego.' : v.frase, 5500);
+  await decir('sargento', lleno && v.accion === 'entra' ? 'Me sirve, pero no queda ni una litera. Vuelva luego.' : v.frase);
   enviar('resultado', { entra: dentro, usuario: nombre, oficio: dentro ? oficio : null, faltan: nombres(juego.faltan().slice(0, 2)) });
   guardar(); estado();
   await esperar(dentro ? 2600 : 2700);

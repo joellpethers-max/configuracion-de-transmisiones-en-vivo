@@ -69,7 +69,9 @@ Quien entra va a su sala y recibe una **tarea personal** según lo que contó (s
 
 ## Ajustes y moderación
 - Tiempos, dificultad, regalos y palabras prohibidas: `config.json`. Para que entre menos gente, sube `notaMinima`. Para que sea más fácil ganar, baja `genteNecesaria` o `gastoPorDia`.
-- Frases, oficios, objetos y excusas que entiende el sargento: `contenido.js`. Tareas, clima, mapa y decisiones: `mundo.js`.
+- Carácter del sargento (temas, preguntas trampa y respuestas): `sargento.js`. Oficios, objetos y excusas: `contenido.js`.
+- Voz del sargento: `vozSargento` en `config.json` (por ejemplo `"Tomas"` es argentina, `"Jorge"` mexicana). Las voces naturales son gratis y las pone Microsoft Edge por internet: el texto que se lee en voz alta se envía a Microsoft. Sin internet se usa la voz de Windows. Ninguna frase corta a otra: el juego espera a que la voz termine.
+- Tareas, clima, mapa y decisiones: `mundo.js`.
 - Para expulsar a alguien, escribe `bloquear nombre` en la ventana negra.
 - Arriba a la izquierda pone 🟢 CHAT cuando está conectado al directo. Si algo falla, mira `registro.txt`.
 - No cierres la ventana negra: es el motor. Si se para, vuelve a arrancar solo.

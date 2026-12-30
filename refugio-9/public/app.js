@@ -32,11 +32,32 @@ let compas = 0; setInterval(() => {
   if (fase === 'juicio' || fase === 'recuento' || fase === 'apagon') { if (i % 4 === 0) { tono(58, 0, .16, 'sine', .16, 40); tono(52, .17, .16, 'sine', .1, 36); } return; }
   if (BAJO[i]) tono(BAJO[i], 0, .3, 'triangle', .09 * v); if (PIZ[i] && (compas >> 4) % 4 !== 3) tono(PIZ[i], 0, .22, 'sine', .035 * v); if (i % 4 === 2) tono(5200, 0, .03, 'square', .004 * v);
 }, 210);
-const voz = (texto, quien, nombre) => {
-  if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(texto.replace(/[^\p{L}\p{N}\s.,;:¿?¡!«»%+-]/gu, ' ')); u.lang = 'es-MX'; const es = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('es'));
-  if (quien === 'sargento') { u.pitch = .5; u.rate = 1.22; if (es[0]) u.voice = es[0]; } else { const r = azar(nombre + 'voz'); u.pitch = .85 + r() * .85; u.rate = 1.2; const v = es[Math.floor(r() * es.length)]; if (v) u.voice = v; }
-  u.onstart = () => { hablando = true; }; u.onend = u.onerror = () => { hablando = false; };
-  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.speak(u);
+// Una frase nunca corta a otra: esperan su turno. Los avisos sueltos (sin id) se sustituyen si ya hay otro esperando
+let vocesSargento = ['Jorge'], turnos = [], sonando = null;
+const elegirVoz = (quien, nombre, reserva) => {
+  const es = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('es')), nat = es.filter((v) => /natural/i.test(v.name)), local = es.filter((v) => v.localService);
+  const hay = !reserva && nat.length ? nat : local.length ? local : es;
+  if (quien === 'sargento') { for (const n of [...vocesSargento, 'Pablo', 'Raul']) { const v = hay.find((x) => x.name.includes(n)); if (v) return v; } return hay[0]; }
+  const otras = hay.filter((v) => !v.name.includes(vocesSargento[0])); return otras[Math.floor(azar(nombre + 'voz')() * otras.length)] ?? hay[0];
+};
+const siguiente = () => { if (!sonando && turnos.length) hablar(turnos.shift()); };
+function hablar(f, reserva = false) {
+  const u = new SpeechSynthesisUtterance(f.texto), natural = f.quien === 'sargento', v = elegirVoz(f.quien, f.nombre, reserva); let empezo = false, listo = false;
+  u.lang = v?.lang ?? 'es-MX'; if (v) u.voice = v; u.rate = natural ? 1.14 : 1.22; u.pitch = natural ? .88 : 1; sonando = u;
+  const acaba = (bien) => {
+    if (listo) return; listo = true; clearTimeout(f.r1); clearTimeout(f.r2); hablando = false;
+    if (!bien && !empezo && !reserva) { speechSynthesis.cancel(); setTimeout(() => hablar(f, true), 60); return; } // sin internet: voz del ordenador
+    sonando = null; f.fin?.(); setTimeout(siguiente, 120);
+  };
+  u.onstart = () => { empezo = true; hablando = true; clearTimeout(f.r1); f.r2 = setTimeout(() => { speechSynthesis.cancel(); acaba(true); }, 5000 + f.texto.length * 110); };
+  u.onend = () => acaba(true); u.onerror = () => acaba(false);
+  f.r1 = setTimeout(() => { acaba(false); }, 4000); speechSynthesis.speak(u);
+}
+const voz = (texto, quien, nombre = '', fin = null) => {
+  const limpio = texto.replace(/…/g, ', ').replace(/[^\p{L}\p{N}\s.,;:¿?¡!%+-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!window.speechSynthesis || !/[\p{L}\p{N}]/u.test(limpio)) return fin?.();
+  if (!fin) turnos = turnos.filter((x) => x.fin);
+  turnos.push({ texto: limpio, quien, nombre, fin }); siguiente();
 };
 
 // ---- Estado permanente ----
@@ -70,7 +91,7 @@ const siguienteDon = () => {
   const d = dones.shift(); donando = Boolean(d); if (!d) return; const e = $('don'), [i, b, p] = e.children; i.textContent = ['', '🌹', '📦', '🏅', '🎆'][d.efecto]; b.textContent = d.usuario; p.textContent = d.texto; const ms = dones.length > 3 ? 1900 : 3200;
   e.animate([{ transform: 'translateY(-1000px) rotate(-6deg)', opacity: 1 }, { transform: 'translateY(24px) rotate(2deg)', opacity: 1, offset: .16 }, { transform: 'none', opacity: 1, offset: .22 }, { transform: 'none', opacity: 1, offset: .88 }, { transform: 'scale(.7)', opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = siguienteDon;
   lluvia(d.efecto === 4 ? ['🎆', '💛', '👑', '🎉'] : d.efecto === 3 ? ['🏅', '💛', '⭐'] : ['📦', '🥫', '💛'], d.efecto * 5); notas(d.efecto === 4 ? [523, 659, 784, 1047, 1319, 1568] : [523, 784, 1047, 1319], .1, .3);
-  if (!hablando) voz(`¡Gracias, ${d.usuario}!`, 'sargento');
+  if (!sonando) voz(`¡Gracias, ${d.usuario}!`, 'sargento');
 };
 const deGrupo = (n) => [...$('grupo').children].find((e) => e.dataset.n === n);
 const marca = (n) => [...$('nombres').children].find((e) => e.dataset.n === n);
@@ -104,7 +125,7 @@ const vidaBestia = (van, meta) => { q('#ap .b i').style.transform = `scaleX(${Ma
 const guiar = (titulo, l) => { limpiar(); fase = 'libre'; cta(); B.ver(); grande(titulo, ''); $('guia').replaceChildren(...l.map(([i, t, c]) => { const x = document.createElement('div'), a = document.createElement('i'), y = document.createElement('span'), b = document.createElement('b'); a.textContent = i; b.textContent = t; y.append(b, c); x.append(a, y); return x; })); on('guia'); $('e').classList.add('tapa'); notas([392, 523, 659], .12); };
 
 const HACER = {
-  inicio(d) { regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; E.noche(); B.salas(d.salas); B.lugares(d.lugaresMapa ?? []); B.gente(d.lista); estado(d); },
+  inicio(d) { if (d.voz?.length) vocesSargento = d.voz; regalos = [...d.regalos].reverse(); limpiar(); fase = 'libre'; E.noche(); B.salas(d.salas); B.lugares(d.lugaresMapa ?? []); B.gente(d.lista); estado(d); },
   estado,
   gente(d) { B.gente(d.lista); },
   refugio() { limpiar(); fase = 'libre'; cta(); B.ver(); },
@@ -160,7 +181,8 @@ const HACER = {
   novedades({ lista }) { pon('tip', lista.at(-1)); tipHasta = performance.now() + 2600; tono(1320, 0, .09, 'sine', .04); },
   llama() { limpiar(); fase = 'libre'; cta(); },
   llega({ persona: p }) { limpiar(); fase = 'turno'; actual = p; E.llega(p); pon('num', `${p.intento > 1 ? `INTENTO ${p.intento}` : 'PIDE ENTRAR'} · Nº ${p.numero}${p.dias > 1 ? ` · ⭐ ${p.dias} DÍAS VINIENDO` : ''}`); pon('nom', p.usuario); pon('mot', `«${p.motivo}»`); $('fila').style.display = p.bonus || p.adelantados ? '' : 'none'; pon('fila', p.bonus ? `🎁 +${p.bonus} PUNTOS` : `ADELANTÓ ${p.adelantados}`); setTimeout(() => { E.foto($('foto')); on('carta'); notas([294, 440], .13); }, 500); for (let i = 0; i < 5; i++) tono(120, i * .2, .06, 'square', .03, 70); cta(); },
-  dice(d) { const s = d.quien === 'sargento'; on('oye', false); on('jui', false); $('dial').className = s ? 'on' : 'on v'; q('#dial b').textContent = s ? 'SARGENTO MORSA' : actual?.usuario ?? ''; q('#dial span').textContent = d.texto; E.habla(d.quien); voz(d.texto, d.quien, actual?.usuario ?? ''); if (s) roles.pregunta = d.texto; clearTimeout(roles.t); roles.t = setTimeout(() => { on('dial', false); E.habla(null); }, d.ms - 40); },
+  dice(d) { const s = d.quien === 'sargento'; on('oye', false); on('jui', false); $('dial').className = s ? 'on' : 'on v'; q('#dial b').textContent = s ? 'SARGENTO MORSA' : actual?.usuario ?? ''; q('#dial span').textContent = d.texto; $('dial').style.fontSize = d.texto.length > 118 ? '38px' : ''; E.habla(d.quien); voz(d.texto, d.quien, actual?.usuario ?? '', () => fetch(`/dicho?${d.id}`, { method: 'POST' }).catch(() => {})); roles.id = d.id; if (s) roles.pregunta = d.texto; clearTimeout(roles.t); roles.t = setTimeout(() => { on('dial', false); E.habla(null); }, d.ms); },
+  callado(d) { if (d.id !== roles.id) return; clearTimeout(roles.t); on('dial', false); E.habla(null); },
   escucha({ segundos }) { fase = 'escucha'; cta(); if (!segundos) { roles.op = ''; return; } q('#oye h2').textContent = `✍️ ${actual?.usuario}, contesta en el chat`; q('#oye p').textContent = (roles.pregunta ?? '').split(/(?=¿)/).pop(); q('#oye small').textContent = roles.op || 'Los demás: ¿le creen? Escriban SÍ o NO'; on('oye'); E.votando(); cuenta('vr', segundos); notas([392, 587], .12); },
   opinion(d) { roles.op = `👍 ${d.aFavor}     👎 ${d.enContra}`; q('#oye small').textContent = roles.op; tono(d.aFavor > d.enContra ? 784 : 330, 0, .07, 'sine', .04); },
   respuesta({ texto }) { pon('mot', `«${texto}»`); notas([659, 880], .08, .12, 'triangle', .06); },
@@ -193,7 +215,7 @@ const HACER = {
   latido(d) { chat = d.chat; reloj(); },
 };
 // Si el motor se para, se avisa en vez de dejar la imagen congelada
-let ultimo = performance.now(); setInterval(() => { const ok = performance.now() - ultimo < 7000; if (ok === vivo) return; vivo = ok; on('corte', !ok); if (!ok) speechSynthesis?.cancel(); }, 1000);
+let ultimo = performance.now(); setInterval(() => { const ok = performance.now() - ultimo < 7000; if (ok === vivo) return; vivo = ok; on('corte', !ok); if (!ok) { turnos = []; speechSynthesis?.cancel(); } }, 1000);
 export const info = E.info;
 export const manejar = (d) => { ultimo = performance.now(); try { HACER[d.tipo]?.(d); } catch (e) { console.error(e); } };
 new EventSource('/eventos').onmessage = (m) => manejar(JSON.parse(m.data));

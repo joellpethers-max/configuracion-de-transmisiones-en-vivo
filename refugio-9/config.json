@@ -3,6 +3,7 @@
   "personasPorDia": 2,
   "genteNecesaria": 60,
   "cupoPorPuesto": 20,
+  "vozSargento": ["Jorge", "Tomas", "Alonso", "Gonzalo"],
   "notaMinima": 64,
   "segundosRespuesta": 13,
   "segundosRespuestaConFila": 8,

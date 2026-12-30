@@ -7,7 +7,7 @@ export const limpio = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\
 export const OFICIOS = {
   medico: { nombre: 'Medicina', icono: '🩺', re: /doctor|\bmedic[oa]s?\b|enfermer|\bcur[oa]r?\b|hospital|veterin|vacun|dentist|primeros auxilios|farmac|cirujan|psicolog|partera/,
     si: ['Alguien que cura. Aquí un resfriado mata más que el frío.', 'Medicina. Por fin alguien que no receta sopa de botón.'], duda: ['¿Qué hace si alguien llega congelado?', '¿Con qué baja una fiebre sin farmacia?'] },
-  chef: { nombre: 'Cocina', icono: '🍲', re: /cocin|\bchef|panader|pastel|parrill|hornea|reposter|carnicer|restauran/,
+  chef: { nombre: 'Cocina', icono: '🍲', re: /cocin|\bchef|\basado|panader|pastel|parrill|hornea|reposter|carnicer|restauran/,
     si: ['Alguien que cocina. Anoche cenamos cinturón hervido.', 'Cocina. Chispa ya puso su plato.'], duda: ['¿Qué cocina con dos papas y una cebolla?', '¿Cómo alimenta a doce con una lata?'] },
   obrero: { nombre: 'Reparación', icono: '🔧', re: /mecanic|ingenier|repar[oa]|arregl|electricist|electronic|fontaner|plomer|program|construct|constru[iy]|albanil|carpinter|soldador|tecnic[oa]|herrer|inventor|conductor|camioner|pilot/,
     si: ['Sabe arreglar cosas. El generador tose desde el martes.', 'Reparación. Mi rodilla también cruje, le aviso.'], duda: ['El generador echa humo. ¿Qué revisa primero?', '¿Qué arregla con cinta y un tenedor?'] },
@@ -88,7 +88,7 @@ export const COSAS = [
 
 // Excusas: las muy buenas abren la puerta aunque no haya oficio
 export const EXCUSAS = [
-  { re: /bebe|\bninos?\b|\bninas?\b|mis hij|mi hij|embarazad/, v: 32, di: ['Con pequeños no se discute. Chispa, trae la manta.', 'A los pequeños no los dejo en la nieve.'], duda: ['¿Cuántos son y qué necesitan?'] },
+  { re: /bebe|\bninos?\b|\bninas?\b|\bhij[oa]s?\b|embarazad/, v: 32, di: ['Con pequeños no se discute. Chispa, trae la manta.', 'A los pequeños no los dejo en la nieve.'], duda: ['¿Cuántos son y qué necesitan?'] },
   { re: /(mama|papa|abuel[oa]|herman[oa]|espos[oa]|novi[oa]|familia|prim[oa]|amig[oa])s?\b.*(dentro|ahi|adentro|alla|espera)|(dentro|adentro|ahi) (esta|estan|tengo)/, v: 26, di: ['Familia dentro. Eso lo compruebo en un minuto.', 'Todos dicen lo mismo a esta hora. Algunos dicen la verdad.'], duda: ['¿Cómo se llama y qué manía tiene?', '¿Y qué le diría para que le reconozca?'] },
   { re: /herid|sangr|enferm[oa]\b|congelad|no siento|me duele|fractur|desmay/, v: 22, di: ['Está mal, se le nota. Pero yo tengo que preguntar.', 'Eso tiene mala pinta.'], duda: ['¿Cómo se lo hizo?', '¿Y cuando se cure, en qué ayuda?'] },
   { re: /me (sigu|persig)|vienen? detras|algo viene|lobo|criatura|monstruo|zombi/, v: 22, di: ['¿Le siguen? Entonces hable rápido.', 'Yo también lo oí. Está cerca.'], duda: ['¿Cuántos son y a qué distancia?', '¿Y cómo sé que no viene con ellos?'] },
@@ -127,10 +127,10 @@ export const DETALLES = {
   raro: ['Su sombra saluda sola', 'No parpadea', 'Chispa le gruñe', 'No echa vaho', 'Tiene dos sombras', 'Su reflejo llega tarde'],
 };
 export const LLAMADAS = {
-  nombre: ['{n}, le veo ahí en la nieve. ¿Qué sabe hacer?', '¡{n}! Dígame qué trae y le abro. Quizá.', '{n}, ¿va a mirar o va a entrar? Escríbame.', '{n}, necesito {b}. ¿Se anima?'],
-  todos: ['Me falta {b}. ¿Quién sabe de eso? ¡Escríbanlo!', 'Quedan {q} días de nieve. ¿Quién quiere pasarlos dentro?', 'No abro a cualquiera. Convénzanme en un comentario.', 'Si no tienen oficio, tráiganme una excusa muy buena.', 'Chispa oye pasos. ¿Quién anda ahí? Escriban.'],
+  nombre: ['{n}, le veo ahí en la nieve. ¿Qué sabe hacer?', '¡{n}! Dígame qué trae y le abro. Quizá.', '{n}, ¿va a mirar o va a entrar? Escríbame.', '{n}, necesito {b}. ¿Se anima?', '{n}, lleva un rato mirando. ¿Es tímido o es una farola?', '{n}, hasta el muñeco de nieve ya me habló. ¿Y usted?', '{n}, dígame un motivo para abrirle. Uno. No sea tacaño.'],
+  todos: ['Me falta {b}. ¿Quién sabe de eso? ¡Escríbanlo!', 'Quedan {q} días de nieve. ¿Quién quiere pasarlos dentro?', 'No abro a cualquiera. Convénzanme en un comentario.', 'Si no tienen oficio, tráiganme una excusa muy buena.', 'Chispa oye pasos. ¿Quién anda ahí? Escriban.', 'A ver quién me engaña hoy. Nadie lo ha logrado… que yo sepa.', 'Los que miran sin escribir también se congelan. Aviso.', 'Tengo una puerta, mal genio y toda la noche. ¿Quién empieza?', 'Pregúntenme lo que quieran. Contestaré mal, pero contestaré.', 'El último que me hizo reír duerme junto a la estufa. ¿Quién más?'],
 };
-export const DENTRO = ['Usted ya está dentro. Aproveche y barra.', 'Le oigo desde la litera. Guarde energías.', 'Ya entró. No me haga arrepentirme.', 'Desde dentro se opina mejor, ¿verdad?'];
+export const DENTRO = ['Usted ya está dentro. Aproveche y barra.', 'Le oigo desde la litera. Guarde energías.', 'Ya entró. No me haga arrepentirme.', 'Desde dentro se opina mejor, ¿verdad?', 'Menos hablar y más pelar papas.', 'Le abrí la puerta, no el micrófono.', 'Siga así y le toca fregar el cubo.'];
 export const CIERRE = {
   acierto: ['¡Lo sabía! ¡Mi bigote nunca falla!', '¡Un Imitador! ¡Buen ojo, chat!'], error: ['Ay. Era una persona de verdad.', 'Uy… era humano. Chispa, no me mires así.'],
   recuentoLimpio: ['Todos humanos. Por ahora.', 'Nadie falta. Qué raro se siente ganar.'], recuentoMal: ['¡Dormían entre nosotros!', '¿Y quién le abrió? Ah. Yo.'],
