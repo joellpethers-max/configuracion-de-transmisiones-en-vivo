@@ -40,7 +40,11 @@ const elegirVoz = (quien, nombre, reserva) => {
   if (quien === 'sargento') { for (const n of [...vocesSargento, 'Pablo', 'Raul']) { const v = hay.find((x) => x.name.includes(n)); if (v) return v; } return hay[0]; }
   const otras = hay.filter((v) => !v.name.includes(vocesSargento[0])); return otras[Math.floor(azar(nombre + 'voz')() * otras.length)] ?? hay[0];
 };
-const siguiente = () => { if (!sonando && turnos.length) hablar(turnos.shift()); };
+const siguiente = () => {
+  if (sonando || !turnos.length) return;
+  if (performance.now() < 9000 && !speechSynthesis.getVoices().some((v) => /natural/i.test(v.name))) return void setTimeout(siguiente, 300); // al abrir, las voces buenas tardan en cargar
+  hablar(turnos.shift());
+};
 function hablar(f, reserva = false) {
   const u = new SpeechSynthesisUtterance(f.texto), natural = f.quien === 'sargento', v = elegirVoz(f.quien, f.nombre, reserva); let empezo = false, listo = false;
   u.lang = v?.lang ?? 'es-MX'; if (v) u.voice = v; u.rate = natural ? 1.14 : 1.22; u.pitch = natural ? .88 : 1; sonando = u;
