@@ -1,5 +1,6 @@
 // Las pruebas del refugio: juega TODO el chat a la vez y ganan todos los que aciertan.
 // Salen por turnos, sin repetirse hasta que han salido todos. Nada de esto depende de regalos.
+import { CASOS, CASA } from './espectaculo.js';
 import { elegir, mezclar } from './contenido.js';
 const n = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const simple = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim();
@@ -48,6 +49,9 @@ export const JUEGOS = {
   puente: () => ({ id: 'puente', icono: '🧊', titulo: 'EL PUENTE DE HIELO', pregunta: 'Una placa aguanta y la otra se rompe', opciones: ['IZQUIERDA', 'DERECHA'], rondas: 4, buena: n(0, 1), segundos: 14 }),
   simon: () => ({ id: 'simon', icono: '🫡', titulo: 'EL SARGENTO DICE', rondas: 5, segundos: 14, ...orden(true) }),
   carrera: () => ({ id: 'carrera', icono: '🛷', titulo: 'CARRERA DE TRINEOS', pregunta: 'Elige trineo y escribe su letra muchas veces', opciones: ['🐧 Pingüinos', '🦊 Zorros', '🐻 Osos', '🐰 Conejos'], segundos: 32, escena: { tipo: 'carrera' } }),
+  // Los sospechosos son gente de dentro; la primera coartada del caso es la imposible
+  coartada: ({ gente = [] } = {}) => { const [hecho, mala, ...b] = sacar('coartada', CASOS), q = [...gente.map((p) => p.usuario), ...mezclar(CASA)].slice(0, 3), op = mezclar([mala, ...b]); return { id: 'coartada', icono: '🕵️', titulo: '¿QUIÉN MIENTE?', pregunta: hecho, opciones: q, buena: op.indexOf(mala), motivo: mala, segundos: 26, escena: { tipo: 'coartadas', lista: op.map((x, i) => [q[i], x]) } }; },
+  quien: ({ gente = [] } = {}) => { const l = gente.filter((p) => p.motivo?.length > 7 && !/les traigo un regalo|para todos$/.test(p.motivo)), x = l[0], otros = [...new Set(gente.map((p) => p.usuario))].filter((u) => u !== x?.usuario && !l.some((p) => p.usuario === u && p.motivo === x?.motivo)); return x && otros.length > 1 ? quiz('quien', '💬', '¿QUIÉN LO DIJO?', `Alguien dijo en la puerta: «${x.motivo.slice(0, 70)}»`, x.usuario, otros.slice(0, 3), { segundos: 18 }) : JUEGOS.coartada({ gente }); },
   secreto: () => ({ id: 'secreto', icono: '🔐', titulo: 'LA CAJA FUERTE', pregunta: 'Se abre con un número del 1 al 100', numero: n(1, 100), segundos: 40, escena: { tipo: 'rango', de: 1, a: 100 } }),
 };
 // «El sargento dice»: solo se obedece si lo dice el sargento
@@ -61,7 +65,7 @@ export function siguienteJuego() {
 }
 
 export class Fiesta {
-  constructor(id = siguienteJuego()) { Object.assign(this, JUEGOS[id]()); this.rondas ??= 1; this.ronda = 1; this.abierta = false; this.jugadas = new Map(); this.jugaron = new Set(); this.vivos = null; this.puntos = new Map(); this.avance = [0, 0, 0, 0]; this.gano = null; if (id === 'secreto') { this.de = 1; this.a = 100; } }
+  constructor(id = siguienteJuego(), mundo = {}) { Object.assign(this, JUEGOS[id](mundo)); id = this.id; this.rondas ??= 1; this.ronda = 1; this.abierta = false; this.jugadas = new Map(); this.jugaron = new Set(); this.vivos = null; this.puntos = new Map(); this.avance = [0, 0, 0, 0]; this.gano = null; if (id === 'secreto') { this.de = 1; this.a = 100; } }
   // Lo que ve la pantalla: nunca viaja la respuesta (los vasos sí enseñan sus movimientos)
   ver() { const { id, icono, titulo, pregunta, opciones, segundos, previa = 0, rondas, ronda, escena } = this; return { id, icono, titulo, pregunta, opciones, segundos, previa, rondas, ronda, escena, vivos: this.vivos?.size ?? null }; }
   opcion(t) {
@@ -96,7 +100,7 @@ export class Fiesta {
     if (this.id === 'simon') { const base = this.vivos ?? this.jugaron; bien = this.vale ? [...J.keys()] : [...base].filter((u) => !J.has(u)); } else bien = [...J].filter(([, v]) => v === buena).map(([u]) => u);
     const antes = this.vivos?.size ?? this.jugaron.size, fin = this.ronda >= this.rondas || (this.rondas > 1 && !bien.length);
     for (const u of bien) this.puntos.set(u, (this.puntos.get(u) ?? 0) + (this.rondas > 1 ? 2 : 3));
-    const r = { fin, buena, respuesta: this.id === 'simon' ? (this.vale ? `Había que escribir ${this.orden}` : '¡No lo dijo el sargento!') : buena === null ? null : this.opciones[buena], bien, cuantos: this.id === 'simon' ? null : cuantos, caen: this.rondas > 1 ? antes - bien.length : null, ronda: this.ronda };
+    const r = { fin, buena, respuesta: this.id === 'simon' ? (this.vale ? `Había que escribir ${this.orden}` : '¡No lo dijo el sargento!') : buena === null ? null : this.id === 'coartada' ? `${this.opciones[buena]}: «${this.motivo}». ¡Imposible!` : this.opciones[buena], bien, cuantos: this.id === 'simon' ? null : cuantos, caen: this.rondas > 1 ? antes - bien.length : null, ronda: this.ronda };
     if (this.rondas > 1) this.vivos = new Set(bien);
     if (!fin) { this.ronda++; this.jugadas = new Map(); if (this.id === 'puente') this.buena = n(0, 1); else Object.assign(this, orden(false)); }
     return r;

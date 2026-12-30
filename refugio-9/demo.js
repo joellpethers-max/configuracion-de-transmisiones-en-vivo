@@ -15,6 +15,9 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
     if (juego.grupo.length) for (const p of juego.grupo) if (!p.respuesta && Math.random() < .25) alComentar(p.usuario, al([...MOTIVOS, ...RESPUESTAS]));
     if (juego.residentes.length && Math.random() < .5) { const p = al(juego.residentes); alComentar(p.usuario, al([clave(juego.encargoDe(p)), clave(juego.encargoDe(p)), SALAS[p.oficio].verbo, 'explorar', 'mi tarea', 'qué rico huele', 'tengo sueño jaja'])); }
     if (juego.mision && Math.random() < .2) alComentar(al(NOMBRES), juego.mision.respuesta);
+    if (juego.chistes) for (let i = 0; i < 3; i++) alComentar(al(NOMBRES), juego.chistes.actual ? al(['jaja', 'jajaja', '😂', 'qué malo']) : al(['va un pingüino y se resbala con su sombra', 'qué hace una papa en la nieve, papa helada', 'mi sopa tiene frío y le puse bufanda']));
+    if (juego.ley && Math.random() < .5) alComentar(al(NOMBRES), `hola ${juego.ley.corto.toLowerCase()}`);
+    if (Math.random() < .03) alComentar(al(NOMBRES), al(['morsa búrlate de mí', 'sargento qué comes?', 'morsa cuéntame un chiste']));
     if (juego.decision) alComentar(al(NOMBRES), al(['1', '2', '1']));
     if (juego.acusaciones) alComentar(al(NOMBRES), juego.elenco[0] ? al(juego.elenco).usuario : 'nadie');
     else if (juego.escucha) Math.random() < .3 ? alComentar(juego.ventana.usuario, al(RESPUESTAS)) : alComentar(al(NOMBRES), al(['sí, que entre', 'no, miente', 'dale']));

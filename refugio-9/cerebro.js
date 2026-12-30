@@ -1,6 +1,7 @@
 // El criterio del sargento. Lee lo que escribe la gente, contesta y decide. Es gratis: funciona dentro de tu computadora.
 import * as C from './contenido.js';
 import * as S from './sargento.js';
+import * as S2 from './espectaculo.js';
 const { OFICIOS, elegir, mezclar, limpio, nombres } = C;
 
 // No repite una frase hasta haber usado las demás
@@ -143,5 +144,9 @@ export function pensar(caso) {
   return { accion, nota, oficio, frase };
 }
 
+// Burlas a petición y nombres nuevos, sin repetir
+export const burlar = (n) => decir(S2.BURLAS).replaceAll('{n}', n);
+export const bautizar = (n, a) => decir(S2.BAUTIZO).replace('{n}', n).replace('{a}', a);
+export const criticar = () => decir(S2.CRITICA), chiste = () => decir(S2.CHISTES);
 export const llamar = ({ faltan, nombre, quedan }) => decir(C.LLAMADAS[nombre ? 'nombre' : 'todos']).replace('{n}', nombre ?? '').replace('{b}', faltan.length ? que(elegir(faltan)) : 'alguien excepcional').replace('{q}', quedan);
 export const charlar = (texto, caso) => { const t = limpio(texto); if (S.SERIO.re.test(t)) return S.SERIO.di[0].replace(' Pase, hay sitio.', ''); const a = analizar(texto); return Math.random() < .25 && !a.pregunta ? decir(C.DENTRO) : ocurrencia(texto, a, { ...caso, busca: nombres(caso.faltan.slice(0, 2)) || 'nada' }); };

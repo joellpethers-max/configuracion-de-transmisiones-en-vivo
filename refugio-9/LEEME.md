@@ -25,7 +25,12 @@ Quien entra va a su sala y recibe una **tarea personal** según lo que contó (s
 - **MI TAREA**: enseña en pantalla tu ficha con tu nivel y tu palabra. Cada dos tareas terminadas se sube de nivel (hasta 5), y quien más hace en cada sala es su **jefe** 👑.
 - **Barras de las salas**: bajan cada día y suben con las tareas. Vacías hacen perder reservas; llenas las regalan. Sin energía, el refugio se queda a oscuras. Las salas suben de nivel (★) con las tareas terminadas.
 - **Decisiones** cada 5 turnos: sale una historia y el chat vota **1** o **2**. Lo elegido cambia las salas.
-- **Pruebas del refugio**: juega todo el chat a la vez y **ganan todos los que aciertan**. Son 12 y no se repiten hasta que salen todas: dónde está Chispa, el puente de hielo, el sargento dice, carrera de trineos, la caja fuerte, el almacén, robo en la despensa, contar la despensa, el imitador escondido, sombras en la valla, la radio pregunta e interrogatorio. Se contesta con **A, B, C o D**.
+- **Leyes absurdas**: el chat vota una («todo termina en CUAC») y quien la cumple gana puntos.
+- **Noche de chistes**: el público escribe chistes, el sargento lee tres en voz alta y se vota con JAJA.
+- **Hablar con el sargento**: escribe `morsa` y tu pregunta, o `morsa búrlate de mí`.
+- **Noticias y apodos**: bromas con los nombres de quienes están dentro.
+- **Imitadores con pistas**: en cada recuento Chispa da una pista verdadera. Si no hay ninguno, se acierta escribiendo `nadie`.
+- **Pruebas del refugio**: juega todo el chat a la vez y **ganan todos los que aciertan**. Son 14 y no se repiten hasta que salen todas: dónde está Chispa, el puente de hielo, el sargento dice, carrera de trineos, la caja fuerte, el almacén, robo en la despensa, contar la despensa, el imitador escondido, sombras en la valla, la radio pregunta e interrogatorio. Se contesta con **A, B, C o D**.
 - **La fila también juega**: escribiendo la palabra del momento (LEÑA, MANTA, PALA…) se ganan +4 puntos para entrar y un puesto. Cambia cada 4 turnos.
 - **60 tareas personales**, 10 por sala, y a veces un reto de una sola respuesta.
 - **Objetivo común**: siempre hay uno (tareas, likes, aciertos, gente nueva…). Al cumplirlo, +5 a todo y sale otro.
@@ -69,6 +74,7 @@ Quien entra va a su sala y recibe una **tarea personal** según lo que contó (s
 
 ## Ajustes y moderación
 - Tiempos, dificultad, regalos y palabras prohibidas: `config.json`. Para que entre menos gente, sube `notaMinima`. Para que sea más fácil ganar, baja `genteNecesaria` o `gastoPorDia`.
+- Leyes absurdas, chistes, noticias, apodos, burlas y casos de «¿Quién miente?»: `espectaculo.js`.
 - Carácter del sargento (temas, preguntas trampa y respuestas): `sargento.js`. Oficios, objetos y excusas: `contenido.js`.
 - Voz del sargento: `vozSargento` en `config.json` (por ejemplo `"Tomas"` es argentina, `"Jorge"` mexicana). Las voces naturales son gratis y las pone Microsoft Edge por internet: el texto que se lee en voz alta se envía a Microsoft. Sin internet se usa la voz de Windows. Ninguna frase corta a otra: el juego espera a que la voz termine.
 - Tareas, clima, mapa y decisiones: `mundo.js`.

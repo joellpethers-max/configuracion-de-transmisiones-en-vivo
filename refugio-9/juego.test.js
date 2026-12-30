@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Juego } from './juego.js';
-import { pensar, analizar, charlar } from './cerebro.js';
+import { pensar, analizar, charlar, burlar } from './cerebro.js';
 import { EMERGENCIAS, COLECTAS, limpio } from './contenido.js';
 import { Fiesta, JUEGOS, siguienteJuego } from './fiesta.js';
+import { LEYES, CASOS } from './espectaculo.js';
 import { crearMision } from './misiones.js';
 import { crearReto, TAREAS } from './mundo.js';
 import { nombre } from './tiktok.js';
@@ -187,4 +188,25 @@ test('equilibrio de los 30 días', () => {
     const f = j.terminar(); g += f.gano; d += f.dia; ne += f.necesarios; me += j.mejoras.length; hambre += f.hambre; den += f.dentro; } return { gana: Math.round(g / K * 100), entra: Math.round(e / n * 100), dia: Math.round(d / K), necesarios: Math.round(ne / K), obras: me / K, dentro: Math.round(den / K), hambre: Math.round(hambre / K * 100) }; };
   const a = jugar({ atento: true, trabaja: .35, ayuda: .85 }), b = jugar({ atento: false, trabaja: .1, ayuda: .4 }), c = jugar({ atento: false, trabaja: 0, ayuda: 0 }), lleno = jugar({ atento: true, trabaja: .35, ayuda: .85, fila: true });
   console.log(JSON.stringify({ a, b, c, lleno })); assert.ok(lleno.dentro > 70 && lleno.gana > 50); assert.ok(a.gana > 50 && a.gana < 97); assert.ok(a.gana > b.gana + 15); assert.ok(b.gana >= c.gana); assert.ok(a.entra > 25 && a.entra < 65);
+});
+
+test('leyes: se vota, se cumple al comentar y el resto del comentario sigue contando', () => {
+  const j = nuevo(); assert.equal(j.abrirVotoLey().opciones.length, 2); j.comentar('a1', '1'); assert.ok(j.cerrarDecision().ley); assert.ok(j.leyActiva());
+  j.ley = { ...LEYES[0], hasta: 99, van: 0, quien: new Map() }; assert.equal(j.comentar('b1', 'soy chef cuac').tipo, 'cola'); assert.equal(j.cola.at(-1).motivo, 'soy chef'); assert.equal(j.comentar('b1', 'CUAC').tipo, 'ley'); assert.equal(j.ley.van, 1); assert.equal(j.obedecen.length, 1);
+  for (const l of LEYES) { j.ley = { ...l, hasta: 99, van: 0, quien: new Map() }; j.comentar('z' + l.id, `hola ${l.corto.toLowerCase()}`); assert.equal(j.ley.van, 1, l.id); }
+  j.turno = 200; assert.equal(j.leyActiva(), null); assert.doesNotThrow(() => JSON.stringify(j.guardar()));
+});
+test('chistes: se escriben, se vota riendo y nadie se vota a sí mismo', () => {
+  const j = nuevo(); j.abrirChistes(); assert.equal(j.comentar('a1', 'va un pingüino y se resbala').tipo, 'chiste'); j.comentar('b1', 'mi sopa tiene mucho frío'); assert.equal(j.comentar('c1', 'jajaja').tipo, 'nada');
+  const l = j.elegirChistes(3); assert.equal(l.length, 2); j.chistes.actual = 'a1'; assert.equal(j.comentar('a1', 'jajaja').tipo, 'nada'); assert.equal(j.comentar('b1', 'jajaja').van, 1); j.comentar('b1', '😂😂'); j.comentar('c1', 'JAJA');
+  const f = j.cerrarChistes(l); assert.equal(f.gana.usuario, 'a1'); assert.equal(f.gana.risas, 2); assert.equal(j.chistes, null);
+});
+test('impostor: la pista es verdadera, reduce sospechosos y se puede acusar a nadie', () => {
+  for (let i = 0; i < 200; i++) { const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', 'medico'], ['carla', 'obrero'], ['dario', 'guerra'], ['elena', 'campo']); j.residentes.forEach((p, k) => { p.imitador = k === i % 6; }); j.abrirRecuento(); const p = j.pista(), im = j.elenco.find((x) => x.imitador); if (im) { assert.ok(p.quedan.includes(im.usuario)); assert.ok(p.quedan.length < j.elenco.length); } else { assert.equal(p.quedan, null); assert.equal(j.comentar('x9', 'nadie').acusado, '@nadie'); assert.equal(j.expulsar(), null); j.recuento(); assert.equal(j.mejores()[0].usuario, 'x9'); } }
+});
+test('quién miente, quién lo dijo, noticias y hablar con el sargento', () => {
+  const j = nuevo(); assert.equal(j.abrirPrueba('coartada').opciones.length, 3); j.fiesta = null; meter(j, ['ana', 'chef'], ['beto', 'medico'], ['carla', 'obrero'], ['dario', 'guerra']); j.residentes.forEach((p, i) => { p.motivo = 'traigo ' + i + ' latas de comida'; });
+  for (let i = 0; i < 60; i++) { const f = j.abrirPrueba('quien'); assert.equal(f.id, 'quien'); assert.ok(f.pregunta.includes(j.residentes.find((p) => p.usuario === f.opciones[f.buena]).motivo)); const c = j.abrirPrueba('coartada'); assert.equal(new Set(c.opciones).size, 3); assert.ok(!JSON.stringify(c.ver()).includes('buena')); assert.equal(CASOS.find((x) => x[0] === c.pregunta)[1], c.escena.lista[c.buena][1]); j.fiesta = null; }
+  for (let i = 0; i < 40; i++) { const n = j.noticias(); assert.equal(n.length, 3); assert.doesNotMatch(JSON.stringify(n), /undefined|null|NaN|false/); }
+  assert.ok(j.residentes.every((p) => p.apodo)); assert.equal(j.comentar('ana', 'morsa burlate de mi').tipo, 'aviso'); assert.equal(j.consultas[0].burla, true); assert.equal(j.comentar('nuevo1', 'hola sargento soy chef').tipo, 'cola'); assert.match(burlar('ana'), /ana/);
 });
