@@ -113,6 +113,21 @@ test('tarea personal: según lo que contó, sube de nivel, y una rosa la termina
 test('decisiones: un voto por persona y cambia el mundo', () => {
   for (let i = 0; i < 40; i++) { const j = nuevo(), d = j.abrirDecision(); assert.ok(d.opciones.every((o) => o.texto && o.efecto)); j.comentar('a1', '1'); j.comentar('a1', '2'); j.comentar('b1', '¡2!'); j.comentar('c1', 'uno'); const r = j.cerrarDecision(); assert.deepEqual([r.gana, r.votos], [1, [1, 2]]); assert.equal(j.cola.length, 0); assert.ok(Object.values(j.vitales).every((v) => v >= 0 && v <= 100)); }
 });
+test('bestia: vida, tope por persona y regalos; el cofre se llena entre todos', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef']); j.turno = 18; assert.ok(j.tocaBestia()); j.abrirBestia(); assert.ok(!j.tocaBestia());
+  for (let i = 0; i < 15; i++) j.comentar('b1', '¡ATAQUE!'); assert.equal(j.emergencia.van, 10); assert.equal(j.cola.length, 0); j.comentar('ana', 'ataco'); assert.equal(j.emergencia.van, 12);
+  j.regalo('c1', 1); assert.equal(j.emergencia.van, 17); j.emergencia.van = 999; const r = j.cerrarEmergencia(); assert.ok(r.bestia && r.exito); assert.equal(r.heroe, 'c1');
+  j.cofre.van = 0; j.gustar(60); assert.equal(j.cofre.van, 10); j.compartir('d1'); j.seguir('e1'); assert.equal(j.cofre.van, 20); j.regalo('c1', 5000); assert.equal(j.cofre.van, 80); assert.ok(j.tocaCofre()); j.abrirCofre(); assert.ok(!j.tocaCofre()); assert.equal(j.cofre.nivel, 2);
+});
+test('duelo: cada quien defiende su sala y los regalos suman con tope', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef'], ['beto', 'medico']); const d = j.abrirDuelo().salas.map((x) => x.oficio), c = d.indexOf('chef'), m = 1 - c;
+  j.comentar('ana', 'cocinar'); j.comentar('ana', String(m + 1)); assert.deepEqual([j.duelo.puntos[c], j.duelo.puntos[m]], [4, 0]); j.comentar('x1', String(m + 1)); assert.equal(j.duelo.puntos[m], 1); j.regalo('x1', 9999); assert.equal(j.duelo.puntos[m], 61);
+  assert.equal(j.comentar('nuevo1', 'soy mecánico').tipo, 'cola'); const r = j.cerrarDuelo(); assert.deepEqual([r.gana, r.heroe], [m, 'x1']);
+});
+test('regalos con efecto fijo, y quien vuelve otro día tiene recompensa', () => {
+  const j = nuevo(); meter(j, ['ana', 'chef']); j.vitales.campo = 5; let r = j.regalo('z1', 10); assert.deepEqual([r.efecto, r.oficio, j.vitales.campo], [2, 'campo', 25]); r = j.regalo('ana', 50); assert.deepEqual([r.efecto, j.placas.chef], [3, 'ana']); r = j.regalo('z1', 500); assert.equal(r.efecto, 4); assert.equal(j.regalo('z2', 1).efecto, 1);
+  const k = nuevo({ fieles: [['fiel1', [3, '2020-1-1']]] }); k.comentar('fiel1', 'hola'); assert.deepEqual(k.volvieron, [{ usuario: 'fiel1', dias: 4 }]); assert.equal(k.siguiente().fiel, 9); k.comentar('fiel1', 'hola'); assert.equal(k.volvieron.length, 1); assert.equal(nuevo(JSON.parse(JSON.stringify(k.guardar()))).diasDe('fiel1'), 4);
+});
 test('una partida guardada con la versión anterior sigue funcionando', () => {
   const j = nuevo({ reservas: 50, turno: 9, fuera: 2, residentes: [{ usuario: 'ana', motivo: 'soy chef', oficio: 'chef', hechas: 2 }] }); assert.equal(j.vitales.chef, 60); assert.ok(j.gente()[0].palabra); assert.equal(j.estado().clima.id, 'nieve'); assert.equal(j.comentar('ana', 'cocinar').tipo, 'tarea');
 });

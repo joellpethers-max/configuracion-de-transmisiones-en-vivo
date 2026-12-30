@@ -38,7 +38,7 @@ const que = (o) => OFICIOS[o].nombre.toLowerCase();
 /* caso: { motivo, respuesta, antes (oficio que dijo otra vez), intento, bonus, aFavor, enContra, faltan, minima, rapido, dia, dias, dentro, reservas }
    accion: 'entra', 'fuera' o 'duda' (pregunta y espera respuesta) */
 export function pensar(caso) {
-  const { motivo, respuesta = '', antes = null, intento = 1, bonus = 0, aFavor = 0, enContra = 0, faltan, minima = 60, rapido = false } = caso;
+  const { motivo, respuesta = '', antes = null, intento = 1, bonus = 0, fiel = 0, aFavor = 0, enContra = 0, faltan, minima = 60, rapido = false } = caso;
   const a = analizar(motivo), r = respuesta ? analizar(respuesta) : null, buenas = [...new Set([...a.cosas, ...(r?.cosas ?? [])])].filter((c) => !c.malo), malas = [...a.cosas, ...(r?.cosas ?? [])].filter((c) => c.malo);
   const dicho = r?.oficio ?? a.oficio, excusa = r?.excusa ?? a.excusa, mala = a.mala || r?.mala, orden = a.orden || r?.orden;
   const oficio = dicho ?? buenas.map((c) => c.o).find((o) => o && faltan.includes(o)) ?? buenas.find((c) => c.o)?.o ?? null;
@@ -53,7 +53,7 @@ export function pensar(caso) {
   if (cambia) n -= 24;
   if (a.piropo) n += 5; if (a.risa) n += 3; if (a.burla) n -= 15; if (orden) n -= 40; if (mala) n -= 70;
   if (r) n += r.saludo || r.negado || r.t.length < 3 ? -8 : 7 + Math.min(12, r.t.split(' ').length * 2) + (r.risa ? 3 : 0);
-  n += Math.max(-12, Math.min(12, (aFavor - enContra) * 4)) + Math.random() * 8 - 4 + (intento > 2 ? 3 : 0);
+  n += Math.max(-12, Math.min(12, (aFavor - enContra) * 4)) + Math.random() * 8 - 4 + (intento > 2 ? 3 : 0) + fiel;
   if (bonus && !mala) n = Math.max(n, 15) + bonus;
   const nota = Math.round(Math.max(2, Math.min(99, n)));
 

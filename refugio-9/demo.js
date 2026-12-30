@@ -5,7 +5,7 @@ const MOTIVOS = ['traigo comida en latada y mucho mas', 'más dinero', 'traigo a
 const RESPUESTAS = ['primero reviso el filtro y luego la batería', 'con dos papas hago un puré para todos', 'pues no sé', 'les canto una de cuna y listo', 'me quedo despierto con café toda la noche', 'traigo vendas y una sopa caliente'];
 const R = Number(process.env.RITMO) || 1;
 const cada = (f, ms) => setInterval(f, ms / R);
-export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirse }, juego) {
+export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirse, alCompartir }, juego) {
   console.log('MODO DEMO: el chat es simulado.');
   cada(() => alUnirse(al(NOMBRES)), 5000);
   cada(() => { if (juego.cola.length < 14) alComentar(al(NOMBRES), al(MOTIVOS)); }, 2500);
@@ -19,6 +19,8 @@ export function iniciarDemo({ alComentar, alRegalar, alSeguir, alGustar, alUnirs
     else if (juego.escucha) Math.random() < .3 ? alComentar(juego.ventana.usuario, al(RESPUESTAS)) : alComentar(al(NOMBRES), al(['sí, que entre', 'no, miente', 'dale']));
   }, 1500);
   cada(() => alRegalar(al(NOMBRES), al([1, 1, 1, 10, 50, 200])), 70000);
+  cada(() => alCompartir(al(NOMBRES)), 40000);
+  cada(() => { if (juego.duelo) for (let i = 0; i < 2; i++) { const p = juego.residentes.length && Math.random() < .5 ? al(juego.residentes) : null; alComentar(p ? p.usuario : al(NOMBRES), p ? juego.encargoDe(p).palabra : al(['1', '2'])); } }, 900);
   cada(() => alSeguir(al(NOMBRES)), 15000);
   cada(() => alGustar(3 + Math.floor(Math.random() * 9)), 1000);
 }

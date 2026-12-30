@@ -1,6 +1,9 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { setTimeout as pausa } from 'node:timers/promises';
 import { Juego } from './juego.js';
@@ -17,18 +20,27 @@ if (!demo && !usuario) {
   process.exit(3);
 }
 const config = JSON.parse(readFileSync(ruta('config.json'), 'utf8'));
+let anotando = Promise.resolve(); // se escribe sin parar el juego
 // Tras arrancar no se escribe nada en la ventana negra: en Windows, un clic dentro de ella puede congelar el programa.
-const registrar = (t) => { if (demo) return console.log(t); try { appendFileSync(ruta('registro.txt'), `${new Date().toLocaleString('es')} ${t}\n`); } catch { /* el juego sigue */ } };
+const registrar = (t) => { if (demo) return console.log(t); anotando = anotando.then(() => appendFile(ruta('registro.txt'), `${new Date().toLocaleString('es')} ${t}\n`)).catch(() => {}); };
 process.on('uncaughtException', (e) => registrar(`[ERROR] ${e?.stack ?? e}`));
 process.on('unhandledRejection', (e) => registrar(`[ERROR] ${e?.stack ?? e}`));
-const PARTIDA = ruta('progreso.json');
+// La partida se guarda fuera de OneDrive: allí cada escritura podía parar el juego un momento
+const CASA = process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'refugio9'), VIEJA = fileURLToPath(ruta('progreso.json'));
+if (CASA && !demo) try { mkdirSync(CASA, { recursive: true }); } catch { /* se usa la carpeta del juego */ }
+const PARTIDA = CASA && existsSync(CASA) ? join(CASA, 'progreso.json') : VIEJA;
 let guardado = {};
 if (!demo) try {
-  guardado = JSON.parse(readFileSync(PARTIDA, 'utf8'));
-  if (!(Date.now() - guardado.cuando < 20 * 60_000)) guardado = { invierno: guardado.invierno, record: guardado.record }; // tras un corte breve sigue el mismo invierno
+  guardado = JSON.parse(readFileSync(existsSync(PARTIDA) ? PARTIDA : VIEJA, 'utf8'));
+  if (!(Date.now() - guardado.cuando < 20 * 60_000)) guardado = { invierno: guardado.invierno, record: guardado.record, fieles: guardado.fieles }; // tras un corte breve sigue el mismo invierno
 } catch { /* primera vez */ }
 const juego = new Juego(config, guardado);
-const guardar = () => { if (!demo) try { writeFileSync(PARTIDA, JSON.stringify({ ...juego.guardar(), cuando: Date.now() })); } catch (e) { registrar(`[partida] ${e.message}`); } };
+let guardando = false, otraVez = false;
+const guardar = async () => {
+  if (demo) return; if (guardando) { otraVez = true; return; } guardando = true;
+  try { const f = `${PARTIDA}.tmp`; await writeFile(f, JSON.stringify({ ...juego.guardar(), cuando: Date.now() })); await rename(f, PARTIDA); } catch (e) { registrar(`[partida] ${e.message}`); }
+  guardando = false; if (otraVez) { otraVez = false; guardar(); }
+};
 const ritmo = demo ? Number(process.env.RITMO) || 1 : 1; // solo para pruebas aceleradas
 const esperar = (ms) => pausa(ms / ritmo);
 
@@ -105,6 +117,8 @@ const pronto = () => { aviso ??= setTimeout(() => {
   novedades = [];
   if (juego.acusaciones) enviar('acusados', { votos: juego.acusados() });
   if (juego.apagon) enviar('apagonVa', juego.apagon);
+  if (juego.duelo) enviar('dueloVa', { votos: juego.duelo.puntos });
+  for (const v of juego.volvieron.splice(0)) enviar('volvio', v);
   if (juego.decision) enviar('votosVa', juego.votos());
   if (juego.emergencia) enviar('emergenciaVa', { van: juego.emergencia.van, meta: juego.emergencia.meta });
 }, 250); };
@@ -131,9 +145,16 @@ const oyentes = {
     if (r.tipo === 'dentro') { enviar('burbuja', { usuario: u, texto: r.texto.slice(0, 48) }); charla = { u, texto: r.texto }; novedades.push(`🏠 ${u} habla desde dentro`); }
     pronto();
   },
-  alRegalar(u, m) { const r = u && juego.regalo(u, m); if (!r) return; ultimoHumano = Date.now(); enviar('regalo', { usuario: u, texto: r.texto }); if (r.dentro) { enviar('tarea', { ...r, usuario: u, regalo: true }); if (r.aprendio) gente(); } pronto(); },
+  alRegalar(u, m) {
+    const r = u && juego.regalo(u, m); if (!r) return;
+    ultimoHumano = Date.now(); enviar('regalo', { usuario: u, texto: r.texto, efecto: r.efecto ?? 1, oficio: r.oficio });
+    if (r.dentro) enviar('tarea', { ...r, oficio: juego.ficha(u)?.oficio ?? r.oficio, usuario: u, regalo: true });
+    if (r.aprendio || r.efecto > 2) gente();
+    pronto();
+  },
+  alCompartir(u) { if (u && juego.compartir(u)) { ultimoHumano = Date.now(); enviar('compartio', { usuario: u }); pronto(); } },
   alSeguir(u) { if (u) { juego.seguir(u); pronto(); } },
-  alGustar(n) { juego.gustar(n); if (juego.apagon || juego.emergencia) pronto(); },
+  alGustar(n) { juego.gustar(n); pronto(); },
   alUnirse(u) { if (u && juego.unirse(u)) { novedades.push(`👋 ${u} llegó. ¿Qué sabes hacer?`); pronto(); } },
   alCambiar(c) { chat = c; enviar('latido', { chat }); },
 };
@@ -151,8 +172,8 @@ async function decir(quien, t, tope = 9000) {
 }
 
 async function turno(p) {
-  const { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus } = p;
-  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus } });
+  const { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus, dias } = p;
+  enviar('llega', { persona: { usuario: nombre, motivo, numero, primero, adelantados, intento, bonus, dias } });
   estado();
   await esperar(1000);
   await decir('visitante', motivo, 3200);
@@ -246,7 +267,29 @@ async function vidaDentro() {
   if (juego.cola.length < 8 && Date.now() - ultimaGuia > 150_000 / ritmo) await guia();
 }
 let ultimaGuia = 0;
-async function guia() { ultimaGuia = Date.now(); enviar('guia', { dias: config.dias, meta: juego.meta }); await esperar(7000); }
+let vezGuia = 0;
+async function guia() { ultimaGuia = Date.now(); enviar(vezGuia++ % 2 ? 'guiaRegalos' : 'guia', { dias: config.dias, meta: juego.meta }); await esperar(7000); }
+
+async function bestia() {
+  const { titulo, texto, palabra, meta, cual } = juego.abrirBestia(), segundos = config.segundosBestia;
+  enviar('bestia', { titulo, texto, palabra, meta, cual, segundos: segundos / ritmo });
+  voz(`¡${titulo.toLowerCase()}! ${texto} ¡Escriban ataque!`);
+  for (let i = 0; i < segundos * 4 && juego.emergencia.van < meta; i++) await esperar(250);
+  await esperar(500);
+  const f = juego.cerrarEmergencia();
+  enviar('finBestia', f); guardar(); estado(); voz(f.exito ? '¡Fuera de mi refugio! Gracias, tripulación.' : 'Nos ganó. La próxima vez, más nieve.');
+  await esperar(5200);
+}
+async function duelo() {
+  const d = juego.abrirDuelo();
+  enviar('duelo', { ...d, segundos: config.segundosDuelo / ritmo });
+  voz(`Duelo. ${d.salas[0].sala.toLowerCase()} contra ${d.salas[1].sala.toLowerCase()}. ¡Elijan, uno o dos!`);
+  await esperar(config.segundosDuelo * 1000);
+  const f = juego.cerrarDuelo();
+  enviar('finDuelo', f); estado(); guardar(); voz(f.sala ? `¡Gana ${f.sala.toLowerCase()}!` : '¡Empate! Ganan las dos.');
+  await esperar(4400);
+}
+async function cofre() { const c = juego.abrirCofre(); enviar('cofre', c); estado(); guardar(); voz('¡El cofre está lleno! Lo llenaron entre todos.'); await esperar(4600); }
 
 // Una historia y dos caminos: vota todo el chat, y lo elegido cambia las salas
 async function decision() {
@@ -320,13 +363,18 @@ async function jugada() {
   await vidaDentro();
   // El recuento, el apagón y las emergencias son para jugarlos: sin nadie escribiendo no salen
   if (Date.now() - ultimoHumano > 120_000 / ritmo || juego.acabo()) return;
-  if (juego.tocaApagon()) await apagon();
+  if (juego.tocaCofre()) await cofre();
+  if (juego.tocaBestia()) await bestia();
+  else if (juego.tocaApagon()) await apagon();
   else if (juego.tocaEmergencia()) await emergencia();
   else if (juego.tocaColecta()) await emergencia(true);
+  else if (juego.tocaDuelo()) await duelo();
   else if (juego.tocaDecision()) await decision();
   else if (juego.turno % config.turnosEntreMisiones === 0) { await mision(); ultimaMision = Date.now(); }
   if (juego.tocaRecuento()) await recuento();
 }
+// Cada diez minutos queda apuntado cuánto apoyo hubo: sirve para ver qué funciona
+let apuntado = 0; setInterval(() => { const m = juego.monedas(); if (m.total !== apuntado) registrar(`[regalos] ${m.total} monedas de ${m.personas} personas desde que se abrió el juego. Día ${juego.dia}, ${juego.residentes.length} dentro`); apuntado = m.total; }, 600_000);
 for (;;) {
   try {
     if (!juego.acabo()) { await jugada(); continue; }
@@ -339,7 +387,7 @@ for (;;) {
     await guia();
   } catch (e) { // un turno roto no para el directo
     registrar(`[ERROR] ${e?.stack ?? e}`);
-    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = juego.decision = null; juego.grupo = []; juego.escucha = false;
+    juego.ventana = juego.acusaciones = juego.apagon = juego.emergencia = juego.mision = juego.decision = juego.duelo = null; juego.grupo = []; juego.escucha = false;
     enviar('inicio', inicio());
     await esperar(1000);
   }

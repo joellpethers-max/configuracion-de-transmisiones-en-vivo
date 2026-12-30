@@ -203,6 +203,21 @@ export function crearCriatura(i) { // vecinos del bosque: solo asoman ojos y son
   const b = malla(toro(.2, .025, PI), mat('#eaffb0', { emissive: '#d8ff6a', emissiveIntensity: 1.4 }), 0, -.14, .39); b.rotation.z = PI; g.add(b); fundir(g); return g;
 }
 
+// La bestia: pelo blanco, cuernos y mucha hambre
+export function crearYeti() {
+  const g = new T.Group(), cuerpo = new T.Group(), pelo = mat('#dfeaf5'), pelo2 = mat('#b9cfe4'), cara = mat('#6f9cc4'), cuerno = mat('#5a4636'), blanco = mat('#ffffff'); g.add(cuerpo);
+  cuerpo.add(malla(esfera(), pelo, 0, 1.25, 0, .95, 1.1, .8), malla(esfera(), pelo2, 0, 1.1, .42, .62, .72, .45), malla(esfera(), pelo, 0, 2.45, .1, .72, .66, .62), malla(esfera(), cara, 0, 2.4, .5, .5, .44, .28));
+  for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2; cuerpo.add(malla(new T.ConeGeometry(.2, .5, 6), i % 2 ? pelo : pelo2, Math.cos(a) * .78, .62, sin(a) * .62)); cuerpo.children.at(-1).rotation.x = PI; }
+  for (const s of [-1, 1]) {
+    const c = malla(new T.ConeGeometry(.17, .75, 9), cuerno, s * .56, 3.05, .05); c.rotation.z = -s * .55; cuerpo.add(c, malla(esfera(), blanco, s * .2, 2.52, .72, .17, .2, .09), malla(esfera(), NEGRO, s * .17, 2.5, .8, .07, .1, .04), malla(caja(.34, .1, .1), pelo2, s * .22, 2.76, .74), malla(new T.ConeGeometry(.07, .2, 7), blanco, s * .17, 2.17, .77), malla(esfera(), pelo2, s * .42, .18, .22, .34, .22, .44));
+    cuerpo.children.at(-3).rotation.z = s * .42;
+  }
+  cuerpo.add(malla(esfera(), mat('#3a1f33'), 0, 2.14, .7, .28, .13, .09)); fundir(cuerpo);
+  const brazos = [-1, 1].map((s) => { const b = new T.Group(); b.position.set(s * .85, 1.85, .1); b.add(malla(capsula(.26, .75), pelo, s * .12, -.5, .05), malla(esfera(), cara, s * .16, -1.08, .12, .3, .26, .28)); fundir(b); g.add(b); return b; });
+  const corona = new T.Group(); corona.position.set(0, 3.06, .1); const oro = mat('#f2b632', { emissive: '#a86a00', emissiveIntensity: .5 }); corona.add(malla(cilindro(.4, .36, .2), oro)); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; corona.add(malla(new T.ConeGeometry(.1, .3, 6), oro, Math.cos(a) * .35, .2, sin(a) * .35)); } fundir(corona); g.add(corona);
+  return { g, cuerpo, brazos, corona };
+}
+
 // ---- Animación. p.modo = cuerpo, p.animo = cara, p.habla = boca ----
 const CARAS = { //        párpado, bajo, ceja alta, ceja inclinada, boca
   normal: [0, 0, 0, 0, 'linea'], serio: [.38, .1, -.02, .22, 'triste'], feliz: [.05, .5, .06, -.12, 'linea'], triste: [.35, 0, .05, -.45, 'triste'], enfado: [.5, .3, -.05, .5, 'triste'],

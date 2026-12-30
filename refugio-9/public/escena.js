@@ -1,7 +1,7 @@
 // Escenario nevado, puerta del refugio, sala del recuento y cámara.
 import * as T from 'three';
 import { crearRefugio } from './refugio.js';
-import { mat, crearMaterial, malla, esfera, caja, cilindro, toro, capsula, crearVisitante, crearSargento, crearChispa, crearCriatura, animar, animarChispa, fundir, soltar } from './personajes.js';
+import { mat, crearMaterial, malla, esfera, caja, cilindro, toro, capsula, crearVisitante, crearSargento, crearChispa, crearCriatura, crearYeti, animar, animarChispa, fundir, soltar } from './personajes.js';
 
 const { PI, sin, random } = Math, suave = (t) => t * t * (3 - 2 * t);
 function lienzo(w, h, f, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); } return t; }
@@ -73,6 +73,9 @@ export function crearEscena(canvas, lienzoRefugio) {
   const ms = new T.MeshBasicMaterial({ map: lienzo(64, 64, (g) => { const d = g.createRadialGradient(32, 32, 4, 32, 32, 32); d.addColorStop(0, '#0a1024c0'); d.addColorStop(.5, '#0a102470'); d.addColorStop(1, '#0a102400'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false }), gsb = new T.PlaneGeometry(2, 2).rotateX(-PI / 2);
   const disco2 = (padre, x, z, rx, rz = rx, y = .012) => { const m = new T.Mesh(gsb, ms); m.position.set(x, y, z); m.scale.set(rx, 1, rz); m.renderOrder = 1; padre.add(m); return m; };
   disco2(F, -.95, .55, 1.25, .8); disco2(F, 1.62, -.7, .5); disco2(F, -1.55, -1.35, .7); disco2(F, 2.9, -1.2, .75, .7, .17); disco2(F, .74, .4, .95, .8);
+  // La bestia y las bolas de nieve del chat
+  const yeti = crearYeti(); yeti.g.position.set(1, 0, .1); yeti.g.visible = false; F.add(yeti.g); disco2(yeti.g, 0, .1, 1.3, 1, .02); let furia = 0, dolor = 0, enBatalla = false;
+  const bolas = [...Array(12)].map(() => { const m = malla(esfera(), new T.MeshBasicMaterial({ color: '#ffffff' }), 0, -9, 0, .13); m.userData.vivo = true; m.visible = false; F.add(m); return m; });
   const crear = (n, m) => { const p = crearVisitante(n, m); p.sombra = disco2(p.g, 0, .03, .62, .5, .02); return p; };
 
   // ---- Reparto y acciones ----
@@ -82,13 +85,17 @@ export function crearEscena(canvas, lienzoRefugio) {
   const quitar = (p) => { p.g.removeFromParent();  soltar(p.g); p.piel.dispose(); p.brillo.dispose(); };
   const lugarFila = (i) => [1.95 + i * .55, -.55 - i * .8];
   async function caminar(p, x, z, seg, final) { const a = p.g.position.clone(), r = Math.atan2(x - a.x, z - a.z); p.modo = 'camina'; await mover(seg, (k) => { p.g.position.set(a.x + (x - a.x) * k, a.y, a.z + (z - a.z) * k); p.g.rotation.y += (r - p.g.rotation.y) * .18; }); if (final !== undefined) { p.modo = 'quieto'; const r0 = p.g.rotation.y; await mover(.25, (k) => { p.g.rotation.y = r0 + (final - r0) * k; }); } }
-  const pos = { grupo: [[1, 1.9, 14.6], [.76, 1.55, 0]], dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
+  const pos = { grupo: [[1, 1.9, 14.6], [.76, 1.55, 0]], bestia: [[.35, 1.9, 12.6], [.35, 1.62, 0]], dos: [[.15, 1.75, 11.4], [-.12, 1.2, 0]], visita: [[1.25, 1.8, 8.3], [.58, 1.36, .2]], sargento: [[-.35, 2, 8.4], [-.85, 1.62, 0]], bosque: [[-1.1, 1.9, 8.6], [-2.35, 1.2, -2]], sala: [[60, 2, 11.4], [60, 1.62, 0]], cara: [[60, 1.9, 8], [60, 1.5, 0]], cielo: [[.1, 1.7, 12.6], [.1, 1.75, 0]] };
   const cp = new T.Vector3(...pos.dos[0]), cm = new T.Vector3(...pos.dos[1]), v1 = new T.Vector3(), v2 = new T.Vector3();
   const ajuste = { px: 1080, dpr: Number(op.get('nitidez')) || Math.min(devicePixelRatio, 2) };
   function tam() { R.setPixelRatio(ajuste.dpr); R.setSize(ajuste.px, ajuste.px * 16 / 9, false); lienzoRefugio.width = canvas.width; lienzoRefugio.height = canvas.height; }
 
+  // Cambiar el tamaño borra la imagen: se hace justo antes de dibujar, nunca después
+  let cambiar = false;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => { if (R.getContext().isContextLost()) location.reload(); }, 2500); });
+
   const api = {
-    medida(px) { ajuste.px = Math.max(270, Math.round(px)); tam(); },
+    medida(px) { ajuste.px = Math.max(270, Math.round(px)); cambiar = true; },
     camara(n, ya) { plano = n; const dentro = n === 'sala' || n === 'cara'; if (dentro !== I.visible) { I.visible = dentro; F.visible = !dentro; luz.sol.visible = luz.luna.visible = luz.frente.visible = !dentro; ya = true; } if (ya) { cp.set(...pos[n][0]); cm.set(...pos[n][1]); } },
     cola(lista) { // quienes esperan detrás
       const quedan = []; lista.slice(0, 3).forEach((d, i) => { let p = fila.find((q) => q.n === d.usuario); if (!p) { p = crear(d.usuario, d.motivo); p.n = d.usuario; p.modo = 'frio'; p.g.position.set(5, 0, -2.8); F.add(p.g); } const [x, z] = lugarFila(i); if (p.lugar !== i) { p.lugar = i; caminar(p, x, z, 1.1, -.5).then(() => { if (p.modo === 'quieto') p.modo = 'frio'; }); } quedan.push(p); });
@@ -119,6 +126,19 @@ export function crearEscena(canvas, lienzoRefugio) {
       else { p.modo = 'llora'; p.animo = 'triste'; sarg.animo = 'triste'; perra.modo = 'miedo'; api.camara('visita'); await mover(1.7, () => {}); }
       api.camara('dos'); p.modo = 'vuela'; if (!imitador) p.animo = 'susto'; resorte = 1; sacude = .16; const y = p.g.position.y; api.alCatapulta?.(); await mover(1.05, (k) => { p.g.position.set(.74 + k * 2.2, y + k * 9 - k * k * 2, .35 - k * 9); p.g.rotation.x = k * 13; }); perra.modo = 'normal'; sarg.animo = 'serio'; if (visita === p) { quitar(p); visita = null; }
     },
+    bestia(cual) {
+      if (visita) { quitar(visita); visita = null; } grupo.forEach(quitar); grupo = []; enBatalla = true; dolor = 0; furia = 1.6; yeti.corona.visible = cual === 2; yeti.g.visible = true; yeti.g.rotation.set(0, -.12, 0); const e = [1, 1.04, .9][cual]; yeti.g.scale.setScalar(e); api.camara('bestia'); sarg.animo = 'susto'; perra.modo = 'grunye'; alarma = 2.5;
+      mover(.9, (k) => { yeti.g.position.set(1, (1 - k) ** 2 * 6, .1); }).then(() => { sacude = .22; });
+    },
+    golpe(fuerte = false) {
+      if (!enBatalla) return; const m = bolas.find((b) => !b.visible); if (!m) { dolor = 1; return; } m.visible = true; const x0 = -1.4 + random() * 3.6, x1 = .7 + random() * .7, y1 = 1.1 + random() * 1.5, e = fuerte ? .42 : .12 + random() * .06; m.scale.setScalar(e);
+      mover(.45, (k) => { m.position.set(x0 + (x1 - x0) * k, .1 + (y1 - .1) * k + sin(k * PI) * 1.1, 6.5 - 5.7 * k); }).then(() => { m.visible = false; dolor = 1; if (fuerte) sacude = .14; });
+    },
+    finBestia(exito) {
+      enBatalla = false; const y = yeti.g; if (exito) { sarg.animo = 'feliz'; perra.modo = 'feliz'; sacude = .2; api.alCatapulta?.(); mover(1.2, (k) => { y.position.set(1 + k * 3, k * 10 - k * k * 2, .1 - k * 10); y.rotation.set(k * 11, 0, k * 5); }).then(() => { y.visible = false; }); }
+      else { furia = 2.5; sacude = .25; alarma = 3; mover(2.6, () => {}).then(() => mover(.8, (k) => { y.position.y = k * k * 7; })).then(() => { y.visible = false; }); }
+      setTimeout(() => { if (!enBatalla) perra.modo = 'normal'; }, 4000);
+    },
     apagon() { alarma = 99; metaCorte = .12; api.camara('bosque'); sarg.animo = 'susto'; perra.modo = 'miedo'; },
     finApagon(exito) { alarma = exito ? 0 : 2; metaCorte = 1; api.camara('dos'); sarg.animo = exito ? 'feliz' : 'susto'; perra.modo = 'normal'; },
     recuento(lista) { elenco.forEach(quitar); const n = lista.length; elenco = lista.map((d, i) => { const p = crear(d.usuario, d.motivo); p.n = d.usuario; const at = n > 3 && i % 2, c = Math.ceil(n / 2); p.g.position.set(n <= 3 ? (i - (n - 1) / 2) * 1.05 : ((i - (at ? 1 : 0)) / 2 - (c - 1) / 2) * 1.06 + (at ? .53 : 0), at ? .42 : 0, at ? -.85 : .25); if (at) I.add(p.pie = malla(caja(.9, .42, .7), '#6b4329', p.g.position.x, .21, -.85)); p.animo = ['normal', 'feliz', 'nervios'][i % 3]; p.modo = 'quieto'; I.add(p.g); return p; }); corte = metaCorte = 1; api.camara('sala', true); },
@@ -130,7 +150,7 @@ export function crearEscena(canvas, lienzoRefugio) {
     },
     finRecuento() { for (const p of elenco) { p.pie?.removeFromParent(); quitar(p); } elenco = []; corte = metaCorte = 1; api.camara('dos', true); sarg.animo = 'serio'; },
     amanece(si, lista = []) { elenco.forEach(quitar); elenco = si ? lista.slice(0, 4).map((n, i) => { const p = crear(n); p.n = n; p.modo = 'fiesta'; p.animo = 'feliz'; p.g.position.set([.15, 1.1, .62, 1.5][i], 0, [1, 1.1, .1, .1][i]); p.g.scale.setScalar(.92); F.add(p.g); return p; }) : []; api.camara('cielo'); metaDia = si ? 1 : 0; sarg.animo = si ? 'feliz' : 'triste'; perra.modo = si ? 'feliz' : 'miedo'; if (!si) alarma = 6; },
-    noche() { elenco.forEach(quitar); elenco = []; metaDia = 0; alarma = 0; perra.modo = 'normal'; api.camara('dos'); },
+    noche() { yeti.g.visible = enBatalla = false; elenco.forEach(quitar); elenco = []; metaDia = 0; alarma = 0; perra.modo = 'normal'; api.camara('dos'); },
     elenco: () => elenco.map((p) => { v1.set(0, 2.25, 0).applyMatrix4(p.g.matrixWorld).project(cam); return [p.n, (v1.x + 1) * 540, (1 - v1.y) * 960, p.g.visible]; }),
     foto(destino) { retrato = destino; }, // se hace dentro del siguiente cuadro
     alPintar: null, alCatapulta: null, info: () => ({ ...R.info.render, nitidez: ajuste.dpr, fps, peor, probar: (n) => { const g = R.getContext(), z = performance.now(), b = new Uint8Array(4); for (let i = 0; i < n; i++) refugio.visible ? refugio.pintar(t, .001) : R.render(S, cam); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return (performance.now() - z) / n; } }),
@@ -162,15 +182,18 @@ export function crearEscena(canvas, lienzoRefugio) {
     for (const a of [...tareas]) { a.t += dt; const k = Math.min(1, a.t / a.seg); a.f(k); if (k === 1) { tareas.delete(a); a.ok(); } }
     // Como mucho una foto nueva cada cuatro cuadros. Con el refugio a la vista, la puerta ni se anima ni se dibuja
     if (encargos.length && ++espera % 4 === 0) encargos.shift()();
+    if (cambiar) { cambiar = false; tam(); }
     if (refugio.visible) { refugio.pintar(t, dt); medir(ahora); return; }
     if (F.visible) { for (const p of [...grupo, sarg, ...fila, ...elenco, ...(visita ? [visita] : [])]) animar(p, t, dt); animarChispa(perra, t);
+      for (const p of fila) p.g.visible = !yeti.g.visible;
+      if (yeti.g.visible) { furia = Math.max(0, furia - dt); dolor = Math.max(0, dolor - dt * 4); const u = furia > 0 ? 1 : .35 + .25 * sin(t * 1.7); yeti.brazos.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (.25 + u * 2.1 + sin(t * (furia ? 13 : 3) + i) * .12); }); yeti.cuerpo.rotation.x = -dolor * .22; yeti.cuerpo.position.x = sin(t * 31) * dolor * .05; const q = 1 + sin(t * 3.2) * .02; yeti.cuerpo.scale.set(q + dolor * .06, 2 - q - dolor * .06, q); }
       bichos.forEach((b, i) => { b.position.y = .75 + sin(t * .9 + i * 2) * .22; b.rotation.y = .45 + sin(t * .6 + i) * .35; b.position.z = -2.7 - (i % 2) * .5 + (metaCorte < 1 ? .35 : 0); });
       const a = pp; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= dt * (.45 + (i % 5) * .12); a[i * 3] += sin(t * .8 + i) * dt * .22; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 7; } gp.attributes.position.needsUpdate = true;
       fuego.forEach((m, i) => { const k = (t * 1.5 + i / 4) % 1; m.position.set(1.62 + sin(t * 5 + i * 2) * .06, .66 + k * .42, -.75); m.scale.setScalar(.17 * (1 - k * .85)); });
       resorte = Math.max(0, resorte - dt * 1.3); const alto = resorte > 0 ? sin(Math.min(1, (1 - resorte) * 4) * PI / 2) * resorte * 1.5 : 0; placa.position.y = .03 + alto; muelle.forEach((m, i) => { m.visible = alto > .05; m.position.y = alto * i / 4; }); }
     else for (const p of elenco) animar(p, t, dt);
     abre += (metaAbre - abre) * (1 - Math.exp(-dt * 4)); puerta.position.x = PX + abre * 2.3; puerta.rotation.z = -abre * 2.1;
-    corte += (metaCorte - corte) * (1 - Math.exp(-dt * (metaCorte > corte ? 5 : 14))); const tit = corte > .05 && corte < .97 && sin(t * 47) > 0 ? .45 : 1, C = corte * tit; dia += (metaDia - dia) * dt * .7;
+    corte += (metaCorte - corte) * (1 - Math.exp(-dt * (metaCorte > corte ? 5 : 14))); const C = corte; dia += (metaDia - dia) * dt * .7;
     luz.cielo.intensity = I.visible ? .04 + C * .8 : .35 + C * .65 + dia * 1.1; luz.sol.intensity = 95 * C + dia * 60; luz.frente.intensity = 9 * C; luz.luna.intensity = 2.1 + dia * 1.5; luz.luna.color.set(dia > .4 ? '#ffb27a' : '#7fb0ff'); lIn.intensity = 90 * C; lEx.intensity = 8 * C; bomb.visible = C > .1;  tl.material.emissiveIntensity = .7 * C;
     S.background.lerpColors(cNoche, cDia, dia); S.fog.color.lerpColors(nNoche, nDia, dia); if (I.visible) { S.fog.near = 30; S.fog.far = 60; S.background.set('#0a0705'); } else { S.fog.near = 13; S.fog.far = 36; }
     alarma = Math.max(0, alarma - dt); const al = alarma > 0 ? .5 + .5 * sin(t * 9) : 0; if (al) { casa.color.set('#ff2a1a'); casa.position.set(PX, 3.2, PZ + .9); casa.intensity = al * 30; } else { casa.color.set('#ffb060'); casa.position.set(PX, 1.8, PZ - 1); casa.intensity = 22 * abre; } rojo.emissiveIntensity = .3 + al * 4;
@@ -180,7 +203,7 @@ export function crearEscena(canvas, lienzoRefugio) {
   }
   function medir(ahora) {
     // Si el ordenador pasa seis segundos por debajo de 26 cuadros, dibuja con menos píxeles
-    if (++cuadros === 60) { fps = 60000 / (ahora - desde); peor = pico; pico = 0; if (!alta && !op.has('nitidez') && ahora > 15000 && ajuste.dpr > .6 && (lento = fps < 26 ? lento + 1 : 0) > 2) { lento = 0; ajuste.dpr = Math.max(.6, ajuste.dpr * .88); tam(); } cuadros = 0; desde = ahora; }
+    if (++cuadros === 60) { fps = 60000 / (ahora - desde); peor = pico; pico = 0; if (!alta && !op.has('nitidez') && ahora > 15000 && ajuste.dpr > .6 && (lento = fps < 26 ? lento + 1 : 0) > 2) { lento = 0; ajuste.dpr = Math.max(.6, ajuste.dpr * .88); cambiar = true; } cuadros = 0; desde = ahora; }
   }
   fundir(F); fundir(I);
   // Prepara las dos salas al cargar: así el primer recuento no da un tirón

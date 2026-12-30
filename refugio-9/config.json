@@ -14,6 +14,10 @@
   "vecesPorTarea": 3,
   "bajaPorDia": 9,
   "turnosEntreDecisiones": 5,
+  "turnosEntreDuelos": 8,
+  "segundosDuelo": 28,
+  "segundosBestia": 40,
+  "metaCofre": 80,
   "segundosDecision": 20,
   "segundosEntreLlamadas": 16,
   "accionesPorJornada": 10,
@@ -38,9 +42,9 @@
   "puntosPorSeguir": 5,
   "maximoEnCola": 300,
   "regalos": [
-    { "monedasMinimas": 200, "puntos": 60, "primero": true, "escudo": true, "texto": "+60 puntos, pasas el primero y con escudo" },
-    { "monedasMinimas": 50, "puntos": 45, "primero": true, "texto": "+45 puntos y pasas el primero" },
-    { "monedasMinimas": 10, "puntos": 30, "primero": true, "texto": "+30 puntos y pasas el primero" },
+    { "monedasMinimas": 200, "puntos": 60, "primero": true, "escudo": true, "efecto": 4, "texto": "+60 puntos, pasas el primero y con escudo" },
+    { "monedasMinimas": 50, "puntos": 45, "primero": true, "efecto": 3, "texto": "+45 puntos y pasas el primero" },
+    { "monedasMinimas": 10, "puntos": 30, "primero": true, "efecto": 2, "texto": "+30 puntos y pasas el primero" },
     { "monedasMinimas": 1, "puntos": 15, "texto": "adelantas 5 puestos y +15 puntos" }
   ],
   "palabrasProhibidas": ["puta", "puto", "prostitut", "nazi", "hitler", "violar", "violad", "suicid", "matarme", "porno", "sexo", "sexual", "droga", "cocaina", "maricon", "negrata", "pene", "vagina", "verga", "mierda", "pendej", "culero", "zorra", "http", "www"]

@@ -22,7 +22,7 @@ export function leerRegalo(d) {
 // Un aviso raro de TikTok no debe parar el juego
 const seguro = (f, registrar) => (d) => { try { f(d); } catch (e) { registrar(`[TikTok] aviso ignorado: ${e.message}`); } };
 
-export function conectarTikTok(usuario, { apiKey, registrar, alComentar, alRegalar, alSeguir, alGustar, alUnirse, alCambiar }) {
+export function conectarTikTok(usuario, { apiKey, registrar, alComentar, alRegalar, alSeguir, alGustar, alUnirse, alCompartir, alCambiar }) {
   let reintento = null, previo = '';
   const anotar = (t) => { const corto = t.split('\n')[0].slice(0, 160); if (corto !== previo) registrar(`[TikTok] ${corto}`); previo = corto; }; // sin repetir
   const reintentar = () => { clearTimeout(reintento); reintento = setTimeout(conectar, 15_000); };
@@ -34,6 +34,7 @@ export function conectarTikTok(usuario, { apiKey, registrar, alComentar, alRegal
     oir(WebcastEvent.CHAT, (d) => alComentar(nombre(d.user), d.content ?? d.comment ?? ''));
     oir(WebcastEvent.GIFT, (d) => { const r = leerRegalo(d); if (r?.usuario) alRegalar(r.usuario, r.monedas); });
     oir(WebcastEvent.FOLLOW, (d) => alSeguir(nombre(d.user)));
+    oir(WebcastEvent.SHARE, (d) => alCompartir(nombre(d.user)));
     oir(WebcastEvent.LIKE, (d) => alGustar(d.count ?? d.likeCount ?? 0));
     oir(WebcastEvent.MEMBER, (d) => alUnirse(nombre(d.user)));
     c.on(ControlEvent.ERROR, (e) => anotar(`${e?.info ?? ''} ${e?.exception?.message ?? e?.message ?? ''}`));

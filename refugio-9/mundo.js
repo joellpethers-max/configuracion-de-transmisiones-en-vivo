@@ -47,3 +47,6 @@ export const DECISIONES = [
   D('👻', 'RUIDOS EN EL TÚNEL', 'Algo rasca detrás de la pared.', 'Investigar', { guerra: 18, medico: -6 }, 'Era un tejón. Mordió una bota.', 'Tapar el túnel', { obrero: -8, musica: 14 }, 'Tapado. Todos duermen mejor.'),
   D('🧥', 'FALTAN ABRIGOS', 'Hay mantas viejas y cortinas nuevas.', 'Coser cortinas', { medico: 18, musica: 6 }, 'Abrigos de flores. Muy elegantes.', 'Turnarse', { obrero: 10, medico: -6 }, 'Un abrigo, tres personas, muchas risas.'),
 ];
+
+// La batalla: toda la gente contra la bestia, tres noches por partida
+export const BESTIAS = { 10: ['EL YETI', 'Tiene hambre y huele la sopa.'], 20: ['EL YETI DE HIELO', '¡Volvió más grande!'], 29: ['EL REY YETI', 'La última noche. ¡Ahora o nunca!'] };
