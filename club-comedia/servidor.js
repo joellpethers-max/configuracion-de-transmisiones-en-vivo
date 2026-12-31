@@ -45,7 +45,7 @@ const inicio = () => ({ tipo: 'inicio', ...club.estado(), sala: club.sala(), mur
 // Una frase no termina hasta que la pantalla avisa de que la voz acabó
 let dicho = { id: 0 };
 async function decir(quien, texto, nombre, extra = {}) {
-  const id = dicho.id + 1, tope = 6000 + texto.length * 130; let ya; const fin = new Promise((r) => { ya = r; }); dicho = { id, ya };
+  const id = dicho.id + 1, tope = 5500 + texto.length * 115; let ya; const fin = new Promise((r) => { ya = r; }); dicho = { id, ya };
   enviar('dice', { id, quien, texto, nombre, look: nombre ? club.looks.get(nombre) ?? 0 : 0, ...extra });
   if (!pantallas.size || ritmo > 1) return esperar(700 + texto.length * 60);
   await Promise.race([fin, esperar(tope)]);
@@ -87,6 +87,7 @@ const servidor = http.createServer((req, res) => {
   if (camino === '/clip' && post && propio) return guardarClip(req, res, new URLSearchParams(q)).catch((e) => { registrar(`[clip] ${e.message}`); if (!res.headersSent) res.writeHead(500).end(); });
   if (camino === '/sonido' && propio) return sonido(req, res);
   if (camino === '/fallo' && post) { registrar(`[pantalla] ${decodeURIComponent(q).slice(0, 300)}`); return res.writeHead(204).end(); }
+  if (camino === '/fluidez' && post) { registrar(`[fluidez] ${decodeURIComponent(q).slice(0, 80)}`); return res.writeHead(204).end(); }
   const a = archivo(camino); if (!a) return res.writeHead(404).end();
   try { const d = readFileSync(ruta(a[0])); res.writeHead(200, { 'Content-Type': a[1], 'Cache-Control': 'no-cache' }).end(d); } catch { res.writeHead(404).end(); }
 }).listen(puerto, '127.0.0.1', () => {
@@ -102,27 +103,30 @@ createInterface({ input: process.stdin }).on('line', (l) => { if (/^\s*saltar/i.
 let explicado = 0, aviso = null, votos = false, risas = [], buus = [], lanzan = [], animan = [], cambia = false;
 const pronto = () => { aviso ??= setTimeout(() => { aviso = null; if (animan.length) enviar('animo', { lista: animan.splice(0).slice(-40) }); if (lanzan.length) enviar('lanza', { lista: lanzan.splice(0) }); if (votos && club.acto) enviar('reaccion', { ...club.cuenta(), risa: risas.slice(-6), buu: buus.slice(-6) }); votos = false; risas = []; buus = []; if (cambia) { cambia = false; estado(); sala(); } }, 80); };
 const alComentar = (u, t) => {
-  const r = club.comentar(u, t); if (r.tipo === 'nada') return; if (r.nuevo) cambia = true;
+  u = club.apodo(u); const r = club.comentar(u, t); if (!demo) registrar(`[chat] ${r.tipo}${r.invitado ? ' (invitado)' : ''}: ${String(t).replace(/\s+/g, ' ').slice(0, 90)}`); if (r.tipo === 'nada') return; if (r.nuevo) cambia = true;
   const o = objetos(t), vuela = (o.tomates || o.caritas) && u !== club.acto?.usuario && ['risa', 'buu', 'charla'].includes(r.tipo); if (vuela && lanzan.length < 60) lanzan.push([u, o.tomates, o.caritas]);
   // Todo gesto suena, haya o no alguien actuando; los emojis que vuelan suenan al llegar
   const g = ['risa', 'buu', 'charla', 'idea'].includes(r.tipo) ? animo(t) : null; if (g) animan.push([u, g, Math.max(1, o.tomates, o.caritas)]);
   if (r.tipo === 'risa') { votos = true; if (!o.caritas) risas.push(u); } else if (r.tipo === 'buu') { votos = true; if (!o.tomates) buus.push(u); }
-  else if (r.tipo === 'fila') { cambia = true; if (!r.cambio) enviar('apuntado', { usuario: u, puesto: r.puesto }); despierta?.(); } else if (r.tipo === 'look') { cambia = true; enviar('look', { usuario: u, look: club.looks.get(u) }); }
-  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); despierta?.(); } else if (r.tipo === 'charla') { if (!g && r.texto && /[\p{L}\p{N}]/u.test(r.texto)) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo === 'ayuda') { if (Date.now() - explicado > 25_000) { explicado = Date.now(); enviar('ayuda', { usuario: u }); } } else enviar(r.tipo, r);
-  if (r.tipo === 'pareja') despierta?.(); if (r.tipo === 'reto' || r.tipo === 'pareja') cambia = true;
+  else if (r.tipo === 'fila') { cambia = true; if (!r.cambio) enviar('apuntado', { usuario: u, puesto: r.puesto }); aviva(); } else if (r.tipo === 'look') { cambia = true; enviar('look', { usuario: u, look: club.looks.get(u) }); }
+  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); aviva(); } else if (r.tipo === 'charla') { if (!g && r.texto && /[\p{L}\p{N}]/u.test(r.texto)) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo === 'ayuda') { if (Date.now() - explicado > 25_000) { explicado = Date.now(); enviar('ayuda', { usuario: u }); } } else enviar(r.tipo, r);
+  if (r.tipo === 'pareja') aviva(); if (r.tipo === 'reto' || r.tipo === 'pareja') cambia = true;
   pronto();
 };
-const gracias = (usuario, tipo, d = {}) => { if (!usuario || !club.limpio(usuario)) return; club.sentar(usuario); cambia = true; enviar('gracias', { usuario, clase: tipo, ...d }); pronto(); };
+const gracias = (usuario, tipo, d = {}) => { usuario = club.apodo(usuario); if (!usuario || !club.limpio(usuario)) return; club.sentar(usuario); cambia = true; enviar('gracias', { usuario, clase: tipo, ...d }); pronto(); };
 const eventos = {
   alComentar, alRegalar: (u, monedas) => { registrar(`[regalos] ${monedas} monedas`); const g = config.regalos.find((x) => monedas >= x.monedasMinimas); gracias(u, 'regalo', { efecto: g.efecto, texto: g.texto }); },
-  alSeguir: (u) => gracias(u, 'sigue'), alCompartir: (u) => gracias(u, 'comparte'), alGustar: (n) => { club.likes += n; enviar('likes', { n }); }, alUnirse: (u) => { if (!u || !club.limpio(u)) return; if (club.publico.size < 8 && club.sentar(u)) { cambia = true; pronto(); } },
+  alSeguir: (u) => gracias(u, 'sigue'), alCompartir: (u) => gracias(u, 'comparte'), alGustar: (n) => { club.likes += n; enviar('likes', { n }); }, alUnirse: (u) => { u = club.apodo(u); if (!u || !club.limpio(u)) return; if (club.publico.size < 8 && club.sentar(u)) { cambia = true; pronto(); } },
 };
 
 // ---- Función ----
 const fuera = () => { const s = saltar; saltar = false; return s; };
 const llama = () => club.fila.length + club.quemas.length + club.parejas.length;
-let despierta = null; const quieto = (ms) => new Promise((r) => { const t = setTimeout(fin, ms / ritmo); function fin() { clearTimeout(t); despierta = null; r(); } despierta = fin; if (llama()) fin(); });
-async function votar(ms) { const hasta = Date.now() + ms / ritmo; while (Date.now() < hasta && !saltar && !club.hundido()) await pausa(120 / ritmo); }
+let despierta = null, relleno = false; // si alguien se apunta, la presentadora deja de rellenar al instante
+const aviva = () => { despierta?.(); if (relleno) { relleno = false; dicho.ya?.(); enviar('calla'); } };
+setInterval(() => { if (club.caducarMedias(25_000 / ritmo)) { cambia = true; pronto(); aviva(); } }, 1000);
+const quieto = (ms) => new Promise((r) => { const t = setTimeout(fin, ms / ritmo); function fin() { clearTimeout(t); despierta = null; r(); } despierta = fin; if (llama()) fin(); });
+async function votar(ms, casa = false) { const hasta = Date.now() + ms / ritmo; while (Date.now() < hasta && !saltar && !club.hundido() && !(casa && llama())) await pausa(120 / ritmo); }
 const clip = (clase, nombre, risas, vale) => enviar('finClip', { clase, nombre, risas, vale });
 // Un número: presentación, chiste, voto y veredicto
 async function numero(x, { clase = 'chiste', frase = club.presentar(x), voto = config.segundosVoto, veredicto = true } = {}) {
@@ -132,9 +136,10 @@ async function numero(x, { clase = 'chiste', frase = club.presentar(x), voto = c
     for (const [i, t] of x.partes.entries()) { if (saltar || club.hundido()) break; if (i) await esperar(350); await decir('comico', t, x.usuario, { remate: i === x.partes.length - 1 }); }
     if (!saltar) { enviar('vota', { segundos: voto / ritmo }); await votar(voto * 1000); }
   } finally { var f = club.cerrar(!saltar); }
-  const cortado = fuera(); enviar('veredicto', { ...f, nivel: cortado ? 'grillos' : f.nivel, cortado }); await esperar(f.nivel === 'tomatazo' ? 2200 : 900);
-  if (veredicto && !cortado) await ella(club.comentario(f.nivel, x.usuario, x.partes.join(' ')));
-  await esperar(700); clip(clase === 'chiste' ? f.nivel : clase, x.usuario, f.risas, !cortado && (f.nivel === 'tomatazo' || f.risas >= config.clipsRisasMinimas)); enviar('sale', { nivel: f.nivel }); estado(); guardar(); await esperar(1300); return f;
+  const cortado = fuera(); enviar('veredicto', { ...f, nivel: cortado ? 'grillos' : f.nivel, cortado }); await esperar(f.nivel === 'tomatazo' ? 2000 : 900);
+  // Con gente esperando, comenta uno de cada dos: la fila avanza más rápido
+  if (veredicto && !cortado && (club.fila.length < 2 || club.actos % 2)) await ella(club.comentario(f.nivel, x.usuario, x.partes.join(' ')));
+  await esperar(300); clip(clase === 'chiste' ? f.nivel : clase, x.usuario, f.risas, !cortado && (f.nivel === 'tomatazo' || f.risas >= config.clipsRisasMinimas)); enviar('sale', { nivel: f.nivel }); estado(); guardar(); await esperar(1150); return f;
 }
 async function quemada() {
   const u = club.quemas.shift(); enviar('escena', { usuario: u, look: club.looks.get(u) ?? 0, clase: 'quemada', rey: u === club.rey }); await ella(sacar(DI.quema).replaceAll('{n}', u)); club.abrir(u); enviar('empieza', { usuario: u, quema: true });
@@ -160,7 +165,7 @@ async function duelo([a, b] = [club.siguiente(), club.siguiente()]) {
 }
 async function gala() { const g = club.gala(); if (!g) return; guardar(); enviar('gala', { ...g, look: club.looks.get(g.rey) ?? 0 }); await ella(sacar(DI.gala).replaceAll('{n}', g.rey)); await esperar(6500); clip('ovacion', g.rey, 0, false); enviar('sale', {}); estado(); sala(); await esperar(1200); }
 async function solo() { // sin nadie en la fila, trabaja la casa
-  enviar('solo'); await ella(sacar(DI.mio)); const c = sacar(CHISTES); club.abrir(null); try { for (const [i, t] of c.entries()) { if (i) await esperar(700); await decir('ella', t, null, { golpe: i === c.length - 1 }); } enviar('vota', { segundos: 5 / ritmo, casa: true }); await votar(5000); } finally { const { risas, buus } = club.cuenta(); club.acto = null; enviar('veredicto', { nivel: risas > buus ? 'aplauso' : 'grillos', casa: true, risas, buus }); }
+  enviar('solo'); await ella(sacar(DI.mio)); const c = sacar(CHISTES); club.abrir(null); try { for (const [i, t] of c.entries()) { if (llama()) break; if (i) await esperar(700); await decir('ella', t, null, { golpe: i === c.length - 1 }); } enviar('vota', { segundos: 5 / ritmo, casa: true }); await votar(5000, true); } finally { const { risas, buus } = club.cuenta(); club.acto = null; enviar('veredicto', { nivel: risas > buus ? 'aplauso' : 'grillos', casa: true, risas, buus }); }
   await esperar(1500); enviar('sale', {});
 }
 let desde = 0, especial = 0, vacias = 0, galaEn = config.actosPorGala;
@@ -169,12 +174,12 @@ async function turno() {
   if (club.caducarReto(45_000 / ritmo)) estado();
   if (club.parejas.length) { desde++; vacias = 0; return duelo(club.parejas.shift().map((x) => club.preparar(x))); }
   if (club.quemas.length && (!club.fila.length || desde % 2)) { desde++; return quemada(); }
-  if (desde >= config.actosEntreEspeciales) { desde = 0; if (especial++ % 2 && club.fila.length >= 2) return duelo(); if (club.publico.size) return remate(); }
+  if (desde >= config.actosEntreEspeciales && (club.fila.length < 2 || especial % 2)) { desde = 0; if (especial++ % 2 && club.fila.length >= 2) return duelo(); if (club.publico.size) return remate(); }
   const x = club.siguiente(); if (x) { desde++; vacias = 0; return numero(x); }
-  vacias++; enviar('vacio'); if (vacias % 4 === 1) { explicado = Date.now(); enviar('ayuda', {}); for (const t of DI.explica) { if (llama()) break; await ella(t); } return quieto(config.segundosEntreInvitaciones * 1000); }
+  vacias++; relleno = true; enviar('vacio'); if (vacias % 4 === 1) { explicado = Date.now(); enviar('ayuda', {}); for (const t of DI.explica) { if (llama()) break; await ella(t); } return quieto(config.segundosEntreInvitaciones * 1000); }
   if (vacias % 3 === 0) { desde++; return solo(); }
   if (vacias % 3 !== 0) await ella(sacar(DI.vacio)); await quieto(config.segundosEntreInvitaciones * 1000);
 }
 if (demo) (await import('./demo.js')).simular(eventos, club, ritmo);
 else (await import(`${VECINO}tiktok.js`)).conectarTikTok(usuario, { apiKey: process.env.TIKTOK_API_KEY, registrar, ...eventos, alCambiar: (c) => { chat = c; enviar('latido', { chat }); } });
-await pausa(1500); for (;;) { try { await turno(); } catch (e) { registrar(`[ERROR] ${e?.stack ?? e}`); club.acto = null; club.duelo = null; club.pedido = null; enviar('sale', {}); await pausa(1500); } }
+await pausa(1500); for (;;) { try { relleno = false; await turno(); } catch (e) { registrar(`[ERROR] ${e?.stack ?? e}`); club.acto = null; club.duelo = null; club.pedido = null; enviar('sale', {}); await pausa(1500); } }
