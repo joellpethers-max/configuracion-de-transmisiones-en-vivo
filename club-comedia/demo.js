@@ -5,6 +5,6 @@ const I = ['encontré polvo en la billetera', 'mi perro me prestó dinero', 'la 
 export function simular(e, club, ritmo) {
   N.slice(0, 6).forEach((n) => e.alUnirse(n));
   setInterval(() => { if (club.fila.length < 4) e.alComentar(al(N), al(C)); if (club.pedido) e.alComentar(al(N), al(I)); if (club.duelo) e.alComentar(al(N), al(['1', '2'])); }, 2600 / ritmo);
-  let malo = false; setInterval(() => { if (!club.acto) { malo = Math.random() < .35; return; } if (Math.random() < .6) e.alComentar(al(N), malo ? al(['buu', '🍅', '🍅🍅🍅', 'fuera']) : al(['jajaja', '😂😂', '🤣🤣🤣🤣', 'jaja', 'xd', 'buu'])); }, 700 / ritmo);
+  let malo = false; setInterval(() => { if (!club.acto) { malo = Math.random() < .35; return; } if (Math.random() < .6) e.alComentar(al(N), malo ? al(['buu', '🍅', '🍅🍅🍅', 'fuera']) : al(['jajaja', '👏👏', '😱', '😂😂', '🤣🤣🤣🤣', 'jaja', 'xd', 'buu'])); }, 700 / ritmo);
   setInterval(() => { e.alGustar(20); if (Math.random() < .3) e.alRegalar(al(N), al([1, 10, 100])); else if (Math.random() < .3) e.alSeguir(al(N)); }, 11_000 / ritmo);
 }

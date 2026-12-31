@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { setTimeout as pausa } from 'node:timers/promises';
-import { Club, objetos } from './club.js';
+import { Club, animo, objetos } from './club.js';
 import { CHISTES, DI, REMATES, sacar } from './contenido.js';
 
 // Comparte con Refugio 9 las piezas instaladas y el .env: no hay que instalar ni configurar nada más
@@ -99,14 +99,16 @@ let saltar = false;
 createInterface({ input: process.stdin }).on('line', (l) => { if (/^\s*saltar/i.test(l)) { saltar = true; dicho.ya?.(); enviar('calla'); } const n = l.match(/^\s*bloquear\s+@?(.+?)\s*$/i)?.[1]; if (n) { if (club.acto?.usuario?.toLowerCase() === n.toLowerCase()) { saltar = true; dicho.ya?.(); enviar('calla'); } club.bloquear(n); estado(); sala(); } });
 
 // ---- Chat ----
-let explicado = 0, aviso = null, votos = false, risas = [], buus = [], lanzan = [], cambia = false;
-const pronto = () => { aviso ??= setTimeout(() => { aviso = null; if (lanzan.length) enviar('lanza', { lista: lanzan.splice(0) }); if (votos && club.acto) enviar('reaccion', { ...club.cuenta(), risa: risas.slice(-6), buu: buus.slice(-6) }); votos = false; risas = []; buus = []; if (cambia) { cambia = false; estado(); sala(); } }, 180); };
+let explicado = 0, aviso = null, votos = false, risas = [], buus = [], lanzan = [], animan = [], cambia = false;
+const pronto = () => { aviso ??= setTimeout(() => { aviso = null; if (animan.length) enviar('animo', { lista: animan.splice(0).slice(-40) }); if (lanzan.length) enviar('lanza', { lista: lanzan.splice(0) }); if (votos && club.acto) enviar('reaccion', { ...club.cuenta(), risa: risas.slice(-6), buu: buus.slice(-6) }); votos = false; risas = []; buus = []; if (cambia) { cambia = false; estado(); sala(); } }, 80); };
 const alComentar = (u, t) => {
   const r = club.comentar(u, t); if (r.tipo === 'nada') return; if (r.nuevo) cambia = true;
   const o = objetos(t), vuela = (o.tomates || o.caritas) && u !== club.acto?.usuario && ['risa', 'buu', 'charla'].includes(r.tipo); if (vuela && lanzan.length < 60) lanzan.push([u, o.tomates, o.caritas]);
+  // Todo gesto suena, haya o no alguien actuando; los emojis que vuelan suenan al llegar
+  const g = ['risa', 'buu', 'charla', 'idea'].includes(r.tipo) ? animo(t) : null; if (g) animan.push([u, g, Math.max(1, o.tomates, o.caritas)]);
   if (r.tipo === 'risa') { votos = true; if (!o.caritas) risas.push(u); } else if (r.tipo === 'buu') { votos = true; if (!o.tomates) buus.push(u); }
   else if (r.tipo === 'fila') { cambia = true; if (!r.cambio) enviar('apuntado', { usuario: u, puesto: r.puesto }); despierta?.(); } else if (r.tipo === 'look') { cambia = true; enviar('look', { usuario: u, look: club.looks.get(u) }); }
-  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); despierta?.(); } else if (r.tipo === 'charla') { if (r.texto && /[\p{L}\p{N}]/u.test(r.texto)) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo === 'ayuda') { if (Date.now() - explicado > 25_000) { explicado = Date.now(); enviar('ayuda', { usuario: u }); } } else enviar(r.tipo, r);
+  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); despierta?.(); } else if (r.tipo === 'charla') { if (!g && r.texto && /[\p{L}\p{N}]/u.test(r.texto)) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo === 'ayuda') { if (Date.now() - explicado > 25_000) { explicado = Date.now(); enviar('ayuda', { usuario: u }); } } else enviar(r.tipo, r);
   if (r.tipo === 'pareja') despierta?.(); if (r.tipo === 'reto' || r.tipo === 'pareja') cambia = true;
   pronto();
 };

@@ -24,6 +24,8 @@ export const partir = (t) => { // preparación y remate, para hacer la pausa
 };
 // Cada emoji del comentario es un objeto de verdad en el escenario (hasta 12 por comentario)
 export const objetos = (t) => { const s = String(t ?? ''), n = (re) => Math.min(12, s.match(re)?.length ?? 0), tomates = n(/🍅/gu); return { tomates: tomates || (/\btomat(?:e|es|azo|azos)\b/i.test(s) && s.length < 30 ? 1 : 0), caritas: n(/[😂🤣😹😆😄😁😅]/gu) }; };
+// Qué hace la sala con cada comentario: risa, abucheo, aplauso, sorpresa o grillos
+export const animo = (t) => { const s = llano(String(t ?? '')); if (s.length > 60) return null; return /[👏🙌]|\b(?:bravo|aplausos?|bravisimo|genial|crack)\b/u.test(s) ? 'aplauso' : /[😱😮😲🤯]|\b(?:wow|guau|no puede ser|oh+)\b/u.test(s) ? 'sorpresa' : /🦗|\bcri,? ?cri\b/u.test(s) ? 'grillos' : RISA.test(t) ? 'risa' : ABUCHEO.test(s) || ABUCHEO.test(t) ? 'buu' : null; };
 const clave = (t) => llano(t).replace(/[^a-z0-9]/g, '');
 export class Club {
   constructor(config, previo = {}) {

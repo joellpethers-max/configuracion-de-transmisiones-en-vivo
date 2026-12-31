@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Club, esChiste, objetos, partir, PTS } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
+import { Club, animo, esChiste, objetos, partir, PTS } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url))), nuevo = () => new Club(config);
 test('se apuntan con chiste propio, con uno prestado o sin la palabra', () => {
   const c = nuevo(); assert.equal(c.comentar('ana', 'CHISTE ¿Qué hace una abeja? Zumba').tipo, 'fila'); assert.equal(c.comentar('beto', 'yo').tipo, 'fila'); assert.equal(c.comentar('caro', '¿Qué le dijo un pez a otro? nada').puesto, 3); assert.equal(c.comentar('dani', 'hola de donde son').tipo, 'charla');
@@ -53,4 +53,7 @@ test('puntos: votar, subir, risas y duelo; ayuda y consulta', () => {
   const c = nuevo(); c.abrir('ana'); c.comentar('b', '😂'); c.comentar('b', '🍅'); c.comentar('b', '😂'); c.comentar('c', 'jaja'); assert.equal(c.cerrar().puntos, PTS.subir + 2 * PTS.risa); assert.equal(c.puntos.get('b'), 1); assert.deepEqual(c.top()[0], { usuario: 'ana', puntos: 20 });
   assert.equal(c.comentar('ana', 'puntos').lugar, 1); assert.equal(c.comentar('z', 'PUNTOS').puntos, 0); for (const t of ['como se juega?', 'cómo subo', 'no entiendo', 'que hay que hacer']) assert.equal(c.comentar('z', t).tipo, 'ayuda', t);
   assert.equal(new Club(config, { muro: [{ usuario: 'x', risas: 3 }] }).muro[0].puntos, 25);
+});
+test('cada comentario elige su sonido', () => {
+  for (const [t, g] of [['jajaja', 'risa'], ['😂😂', 'risa'], ['🍅', 'buu'], ['buuu', 'buu'], ['fuera', 'buu'], ['👏👏', 'aplauso'], ['bravo!', 'aplauso'], ['😱', 'sorpresa'], ['wow', 'sorpresa'], ['🦗', 'grillos'], ['cri cri', 'grillos'], ['hola', null], ['bueno', null], ['desde Bogotá', null]]) assert.equal(animo(t), g, t);
 });

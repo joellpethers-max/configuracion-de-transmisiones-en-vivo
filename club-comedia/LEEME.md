@@ -17,6 +17,7 @@ En LIVE Studio: captura de la ventana **El Tomatazo** en vertical 1080×1920 y *
 | `JAJA` o `BUU` | Risas o tomates. Un voto por persona, y nadie se vota a sí mismo |
 | 🍅 | Cada tomate del comentario le da en la cara a quien actúa. Cada 20, tomate gigante |
 | 😂 🤣 | Cada carita le rebota en la cabeza y por el escenario. Cada 20, lluvia de risas |
+| 👏 `bravo` · 😱 `wow` · 🦗 `cri cri` | La sala aplaude, se asusta o suena a grillos. Cuanta más gente se suma, más grande suena |
 | `QUÉMAME` | Doña Carcajada se burla de su personaje (del dibujo, nunca de la persona) |
 | `LOOK` | Cambian de personaje |
 
