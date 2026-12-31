@@ -40,7 +40,7 @@ function abrirVentana(direccion) {
 const pantallas = new Set(), enviar = (tipo, d = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...d, tipo })}\n\n`); };
 const estado = () => enviar('estado', club.estado()), sala = () => enviar('sala', { lista: club.sala() });
 let chat = demo ? 'demo' : 'esperando';
-const inicio = () => ({ tipo: 'inicio', ...club.estado(), sala: club.sala(), muro: club.muro, voz: config.vozPresentadora, clips: config.clips, sonido: win, chat, acto: club.acto?.usuario ?? null, actoLook: club.looks.get(club.acto?.usuario) ?? 0 });
+const inicio = () => ({ tipo: 'inicio', ...club.estado(), sala: club.sala(), muro: club.muro, voz: config.vozPresentadora, clips: config.clips, sonido: win, chat, duelo: club.duelo && { quienes: club.duelo.quienes, looks: club.duelo.quienes.map((u) => club.looks.get(u) ?? 0) }, acto: club.acto?.usuario ?? null, actoLook: club.looks.get(club.acto?.usuario) ?? 0 });
 
 // Una frase no termina hasta que la pantalla avisa de que la voz acabó
 let dicho = { id: 0 };
