@@ -15,7 +15,7 @@ const haceBuu = ((t, n = 5) => { for (let i = 0; i < min(9, n + 2); i++) { const
 // Lo más pesado se fabrica una vez al abrir; después solo se reproduce y no roba tiempo a la imagen
 const hechos = {}, ultima = {};
 async function preparar() {
-  const una = (clave, dur, f) => { const a = A, x = sal, o = new OfflineAudioContext(1, dur * 44100, 44100); A = o; sal = o.createGain(); sal.connect(o.destination); try { f(); } finally { A = a; sal = x; } return o.startRendering().then((b) => { (hechos[clave] ??= []).push(b); }); };
+  const una = (clave, dur, f) => { const a = A, x = sal, o = new OfflineAudioContext(1, dur * 44100, 44100); A = o; sal = o.createGain(); sal.connect(o.destination); try { f(); } finally { A = a; sal = x; } return o.startRendering().then((b) => { const d = b.getChannelData(0), meta = { r1: .4, r2: .5, r3: .62, a: .4, b1: .3, b2: .42 }[clave]; let m = .001; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < d.length; i++) d[i] *= meta / m; (hechos[clave] ??= []).push(b); }); };
   for (let i = 0; i < 3; i++) for (const [c, n] of [['r1', 3], ['r2', 7], ['r3', 13]]) { await una(c, 3.2, () => haceRisas(.01, n)); await new Promise((r) => setTimeout(r, 120)); }
   for (let i = 0; i < 2; i++) { await una('a', 3.8, () => haceAplauso(.01, 3.6)); await una('b1', 2.4, () => haceBuu(.01, 2)); await una('b2', 2.4, () => haceBuu(.01, 8)); }
 }
