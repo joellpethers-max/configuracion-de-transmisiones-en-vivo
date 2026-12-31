@@ -27,7 +27,7 @@ const guardar = async () => { if (demo) return; try { await writeFile(`${PARTIDA
 
 const JS = 'text/javascript', M = `${VECINO}node_modules/`;
 const ARCHIVOS = {
-  '/': ['public/index.html', 'text/html; charset=utf-8'], ...Object.fromEntries(['app', 'escena', 'personajes', 'aspecto', 'sonidos', 'clips', 'oido', 'mezcla', 'musica'].map((n) => [`/${n}.js`, [`public/${n}.js`, JS]])),
+  '/': ['public/index.html', 'text/html; charset=utf-8'], ...Object.fromEntries(['app', 'escena', 'personajes', 'aspecto', 'sonidos', 'clips', 'oido', 'mezcla', 'musica', 'grabador'].map((n) => [`/${n}.js`, [`public/${n}.js`, JS]])),
   '/three/three.module.js': [M + 'three/build/three.module.js', JS], '/three/three.core.js': [M + 'three/build/three.core.js', JS],
   '/titulo.woff2': [M + '@fontsource/bungee/files/bungee-latin-400-normal.woff2', 'font/woff2'], '/texto.woff2': [M + '@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2', 'font/woff2'],
 };
