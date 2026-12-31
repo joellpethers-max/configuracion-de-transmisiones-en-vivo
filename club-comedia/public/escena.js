@@ -1,11 +1,11 @@
 // El teatro: escenario, telón, público de espaldas y tres cámaras. Todo dibujado por código.
 import * as T from 'three';
 import { crear, hacer, DUENA, P, G, hueso } from '/personajes.js';
-const { sin, cos, PI, random, max, min, abs, floor } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
+const { sin, cos, PI, random, max, min, abs, floor, round } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 const lienzo = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const SX = .55, HX = -1.42; // sitio del comediante y de la presentadora
 export function crearEscena(canvas) {
-  const op = new URLSearchParams(location.search), R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); R.setPixelRatio(1); R.setSize(720, 1280, false); let cuadros = 0, salto = 1;
+  const op = new URLSearchParams(location.search), R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); R.setPixelRatio(1); R.setSize(720, 1280, false); let cuadros = 0, salto = 2, ligero = 0;
   R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.25; R.shadowMap.enabled = op.get('sombra') !== '0'; R.shadowMap.type = T.PCFShadowMap;
   const S = new T.Scene(); S.background = new T.Color('#07060c'); const cam = new T.PerspectiveCamera(39, 9 / 16, .1, 40);
   const luz = { base: new T.HemisphereLight('#8a90d8', '#3a1c28', 1.05), foco: new T.SpotLight('#ffe9c4', 130, 16, .3, .45, 1.5), foco2: new T.SpotLight('#ffd0dc', 42, 14, .25, .6, 1.5), borde: new T.PointLight('#ffb45e', 5, 5, 1.6), azul: new T.DirectionalLight('#a9b4ff', 1.15), sala: new T.PointLight('#ffd0b0', 0, 12, 1.2) };
@@ -89,7 +89,9 @@ export function crearEscena(canvas) {
   const PL = { general: [[.12, 1.9, 9.7], [0, .92, 0], 39], cerca: [[SX - .6, 1.75, 4.9], [SX - .1, 1.42, 0], 39], duena: [[HX + .95, 1.7, 5.1], [HX + .2, 1.12, 0], 39], publico: [[.35, 1.3, .1], [.12, .2, 4.4], 60], duelo: [[SX, 1.75, 6.6], [SX, 1.3, 0], 39] }, pos = V(...PL.general[0]), mir = V(...PL.general[1]); let fov = 39;
   const a3 = V(0, 0, 0), b3 = V(0, 0, 0); let corte = '', finos = null;
   // Si el ordenador va justo: menos sombras por segundo primero, y tamaño después (siempre mayor que la ventana)
-  fx.aligerar = (n) => { salto = [1, 2, 3, 4][n]; const w = [720, 720, 612, 540][n]; if (w !== canvas.width) R.setSize(w, w * 16 / 9, false); };
+  // Se dibuja con los puntos exactos que enseña la ventana: más no se ven y frenan el directo
+  const medida = () => { const w = max(432, round(min(720, max(540, innerWidth * devicePixelRatio)) * [1, 1, .9, .8][ligero] / 18) * 18); if (w !== canvas.width) R.setSize(w, w * 16 / 9, false); }; addEventListener('resize', medida); medida();
+  fx.aligerar = (n) => { ligero = n; salto = [2, 2, 3, 4][n]; medida(); };
   fx.dibujar = (dt) => {
     reloj += dt; planoT += dt; const [a, b, f] = PL[plano], esPub = plano === 'publico', salto = esPub !== (corte === 'publico'); corte = plano; bar.visible = esPub; luz.sala.intensity = esPub ? 7.5 : 0; const k = salto ? 1 : 1 - Math.exp(-dt * 2.6); pos.lerp(a3.set(...a), k); mir.lerp(b3.set(...b), k); fov += (f - fov) * k; cam.position.copy(pos); cam.position.x += sin(reloj * .31) * .07; cam.position.y += sin(reloj * .23) * .04; cam.position.z -= min(planoT, 9) * (plano === 'cerca' ? .035 : .012); if (sacude > 0) { cam.position.x += (random() - .5) * sacude; cam.position.y += (random() - .5) * sacude; sacude = max(0, sacude - dt * .16); } if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.lookAt(mir); for (const s of sillas) if (s.t) s.t.visible = s.g.visible && (esPub || (plano === 'general' && !fx.callados)); for (const s of sillas) { const ve = !s.quien || (s.quien !== actor?.u && s.quien !== rival?.u); if (s.g.visible !== ve) s.g.visible = ve; }
     if (porSentar.length && !fx.ocupado && !obras.length) { const [s, u, l] = porSentar.shift(); encarga([u, { look: l, sentado: true }], (p) => sentar(s, u, l, p)); } if (obras.length) trabaja(4);

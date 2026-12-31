@@ -28,7 +28,7 @@ Los regalos son solo espectáculo (flores, confeti, fuegos): no dan ventaja ni p
 Risas, abucheos y aplausos son grabaciones reales de público con licencia CC0 (`public/audio/ORIGEN.md`). Las tres músicas son propias (`public/musica.js`).
 
 ## Clips
-Se graban solos en `Vídeos\Clips El Tomatazo`: vertical, con subtítulos, voz y risas. Se guardan hasta 40 por noche (quedan los de más risas) y los 5 mejores del día se copian en `PARA PUBLICAR`. `textos para publicar.txt` trae una frase para cada uno. **Se graba todo lo que suene en el ordenador**: no pongas música ajena.
+Se graban solos en `Vídeos\Clips El Tomatazo`: vertical, con subtítulos, voz y risas. Se guardan hasta 40 por noche (quedan los de más risas) y los 5 mejores del día se copian en `PARA PUBLICAR`. `textos para publicar.txt` trae una frase para cada uno. Doble clic en `publicar-clips.bat` abre los clips, los textos y la página de subida de TikTok. **Se graba todo lo que suene en el ordenador**: no pongas música ajena.
 
 ## Ventana negra
 `saltar` corta el número. `bloquear nombre` echa a alguien. Los chistes se filtran, pero escucha siempre: algo puede colarse.
