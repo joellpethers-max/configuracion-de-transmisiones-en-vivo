@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Club, partir } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
+import { Club, objetos, partir } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url))), nuevo = () => new Club(config);
 test('se apuntan con chiste propio, con uno prestado o sin la palabra', () => {
   const c = nuevo(); assert.equal(c.comentar('ana', 'CHISTE ¿Qué hace una abeja? Zumba').tipo, 'fila'); assert.equal(c.comentar('beto', 'yo').tipo, 'fila'); assert.equal(c.comentar('caro', '¿Qué le dijo un pez a otro? nada').puesto, 3); assert.equal(c.comentar('dani', 'hola de donde son').tipo, 'charla');
@@ -32,3 +32,7 @@ test('burlas: siempre hay para cada dibujo; ningún texto queda sin nombre', () 
   for (const k of ['ovacion', 'aplauso', 'grillos', 'tomatazo']) for (let i = 0; i < 40; i++) assert.doesNotMatch(c.comentario(k, 'ana', 'mi suegra y el perro'), /\{n\}|undefined/); assert.ok(Object.values(DI).flat().every((t) => t.length < 125)); assert.equal(new Set(CHISTES.map((x) => x[0])).size, CHISTES.length);
 });
 test('partir encuentra el remate', () => { assert.deepEqual(partir('Va un pato al bar. Pide pan'), ['Va un pato al bar.', 'Pide pan']); assert.equal(partir('hola').length, 1); assert.equal(partir('¿Por qué lloras?').length, 1); assert.deepEqual(partir('mi casa es tan chica que el sol pide permiso').length, 2); });
+test('cada emoji es un objeto, con tope, y sigue siendo un solo voto', () => {
+  assert.deepEqual(objetos('🍅🍅🍅'), { tomates: 3, caritas: 0 }); assert.deepEqual(objetos('jaja 😂🤣 🍅'), { tomates: 1, caritas: 2 }); assert.deepEqual(objetos('tomate'), { tomates: 1, caritas: 0 }); assert.deepEqual(objetos('hola'), { tomates: 0, caritas: 0 }); assert.equal(objetos('🍅'.repeat(50)).tomates, 12);
+  const c = nuevo(); c.abrir('ana'); c.comentar('b', '🍅🍅🍅🍅'); c.comentar('b', '🍅'); assert.deepEqual(c.cuenta(), { risas: 0, buus: 1 });
+});

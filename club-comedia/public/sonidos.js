@@ -20,6 +20,7 @@ export const splat = listo((t) => { soplo(t, .12, 500, .5, .7, 'lowpass'); tono(
 export const trampilla = listo((t) => { tono(900, t, .05, 'square', .06); soplo(t + .1, .22, 300, .7, .8, 'lowpass'); tono(1200, t + .66, 1.15, 'sine', .16, 110); soplo(t + 1.85, .3, 160, .9, .7, 'lowpass'); });
 export const fanfarria = listo((t) => { for (const [i, f] of [[0, 392], [.13, 392], [.26, 392], [.4, 523], [.7, 466], [.85, 523]]) for (const k of [1, 1.26, 1.5]) tono(f * k, t + i, i > .8 ? .8 : .13, 'sawtooth', .06); });
 export const tin = listo((t, f = 880) => { tono(f, t, .22, 'triangle', .13); tono(f * 1.5, t + .08, .25, 'triangle', .1); });
+let ultimoBote = 0; export const bote = listo((t) => { if (t - ultimoBote < .07) return; ultimoBote = t; const f = 500 + random() * 500; tono(f, t, .09, 'sine', .13, f * 1.7); });
 export const golpe = listo((t) => { tono(110, t, .2, 'sine', .6, 45); soplo(t, .06, 1500, .2); });
 export const cohete = listo((t) => { for (let i = 0; i < 4; i++) { tono(400, t + i * .42, .25, 'sine', .06, 1400); soplo(t + .05 + i * .42, .6, 900, .4, .4, 'lowpass'); } });
 export const silbido = listo((t) => { tono(700, t, .25, 'sine', .1, 1900); tono(1900, t + .27, .35, 'sine', .1, 900); });

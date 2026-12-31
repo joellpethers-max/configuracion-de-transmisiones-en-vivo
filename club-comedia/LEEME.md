@@ -12,6 +12,8 @@ En LIVE Studio: captura de la ventana **El Tomatazo** en vertical 1080×1920 y *
 | `CHISTE` y su chiste | Suben a contarlo, con voz y personaje propios |
 | `YO` | Suben con un chiste prestado de la casa |
 | `JAJA` o `BUU` | Risas o tomates. Un voto por persona, y nadie se vota a sí mismo |
+| 🍅 | Cada tomate del comentario le da en la cara a quien actúa. Cada 20, tomate gigante |
+| 😂 🤣 | Cada carita le rebota en la cabeza y por el escenario. Cada 20, lluvia de risas |
 | `QUÉMAME` | Doña Carcajada se burla de su personaje (del dibujo, nunca de la persona) |
 | `LOOK` | Cambian de personaje |
 

@@ -14,6 +14,8 @@ export const partir = (t) => { // preparación y remate, para hacer la pausa
   if (!i) { const m = [...s.matchAll(/,\s+|\s+(?=(?:porque|y (?:le|me|el|ella)|que )\b)/gi)].filter((x) => x.index > s.length * .4 && x.index < s.length - 5)[0]; i = m ? m.index + m[0].length : 0; }
   return i ? [s.slice(0, i).trim(), s.slice(i).trim()] : [s];
 };
+// Cada emoji del comentario es un objeto de verdad en el escenario (hasta 12 por comentario)
+export const objetos = (t) => { const s = String(t ?? ''), n = (re) => Math.min(12, s.match(re)?.length ?? 0), tomates = n(/🍅/gu); return { tomates: tomates || (/\btomat(?:e|es|azo|azos)\b/i.test(s) && s.length < 30 ? 1 : 0), caritas: n(/[😂🤣😹😆😄😁😅]/gu) }; };
 export class Club {
   constructor(config, previo = {}) {
     this.config = config; this.malas = config.palabrasProhibidas.map(llano); this.muro = previo.muro ?? []; this.looks = new Map(previo.looks ?? []); this.rey = previo.rey ?? null;

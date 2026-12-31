@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { setTimeout as pausa } from 'node:timers/promises';
-import { Club } from './club.js';
+import { Club, objetos } from './club.js';
 import { CHISTES, DI, REMATES, sacar } from './contenido.js';
 
 // Comparte con Refugio 9 las piezas instaladas y el .env: no hay que instalar ni configurar nada más
@@ -35,7 +35,7 @@ const archivo = (c) => { if (Object.hasOwn(ARCHIVOS, c)) return ARCHIVOS[c]; con
 function abrirVentana(direccion) {
   const e = process.env, casas = [e['ProgramFiles(x86)'], e.ProgramFiles, e.LOCALAPPDATA].filter(Boolean), nav = [...casas.map((d) => `${d}\\Microsoft\\Edge\\Application\\msedge.exe`), ...casas.map((d) => `${d}\\Google\\Chrome\\Application\\chrome.exe`)].find((f) => existsSync(f));
   if (!nav) return spawn('cmd', ['/c', 'start', '', direccion]);
-  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\el-tomatazo-ventana`, '--window-size=701,1000', '--window-position=20,10', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'], { detached: true, stdio: 'ignore' }).unref();
+  spawn(nav, [`--app=${direccion}/#ventana`, `--user-data-dir=${e.LOCALAPPDATA}\\el-tomatazo-ventana`, '--window-size=500,900', '--window-position=0,0', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'], { detached: true, stdio: 'ignore' }).unref();
 }
 const pantallas = new Set(), enviar = (tipo, d = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...d, tipo })}\n\n`); };
 const estado = () => enviar('estado', club.estado()), sala = () => enviar('sala', { lista: club.sala() });
@@ -95,13 +95,14 @@ let saltar = false;
 createInterface({ input: process.stdin }).on('line', (l) => { if (/^\s*saltar/i.test(l)) { saltar = true; dicho.ya?.(); enviar('calla'); } const n = l.match(/^\s*bloquear\s+@?(.+?)\s*$/i)?.[1]; if (n) { if (club.acto?.usuario?.toLowerCase() === n.toLowerCase()) { saltar = true; dicho.ya?.(); enviar('calla'); } club.bloquear(n); estado(); sala(); } });
 
 // ---- Chat ----
-let aviso = null, votos = false, risas = [], buus = [], cambia = false;
-const pronto = () => { aviso ??= setTimeout(() => { aviso = null; if (votos && club.acto) enviar('reaccion', { ...club.cuenta(), risa: risas.slice(-6), buu: buus.slice(-6) }); votos = false; risas = []; buus = []; if (cambia) { cambia = false; estado(); sala(); } }, 180); };
+let aviso = null, votos = false, risas = [], buus = [], lanzan = [], cambia = false;
+const pronto = () => { aviso ??= setTimeout(() => { aviso = null; if (lanzan.length) enviar('lanza', { lista: lanzan.splice(0) }); if (votos && club.acto) enviar('reaccion', { ...club.cuenta(), risa: risas.slice(-6), buu: buus.slice(-6) }); votos = false; risas = []; buus = []; if (cambia) { cambia = false; estado(); sala(); } }, 180); };
 const alComentar = (u, t) => {
   const r = club.comentar(u, t); if (r.tipo === 'nada') return; if (r.nuevo) cambia = true;
-  if (r.tipo === 'risa') { votos = true; risas.push(u); } else if (r.tipo === 'buu') { votos = true; buus.push(u); }
+  const o = objetos(t), vuela = (o.tomates || o.caritas) && u !== club.acto?.usuario && ['risa', 'buu', 'charla'].includes(r.tipo); if (vuela && lanzan.length < 60) lanzan.push([u, o.tomates, o.caritas]);
+  if (r.tipo === 'risa') { votos = true; if (!o.caritas) risas.push(u); } else if (r.tipo === 'buu') { votos = true; if (!o.tomates) buus.push(u); }
   else if (r.tipo === 'fila') { cambia = true; if (!r.cambio) enviar('apuntado', { usuario: u, puesto: r.puesto }); despierta?.(); } else if (r.tipo === 'look') { cambia = true; enviar('look', { usuario: u, look: club.looks.get(u) }); }
-  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); despierta?.(); } else if (r.tipo === 'charla') { if (r.texto) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo !== 'fila') enviar(r.tipo, r);
+  else if (r.tipo === 'quema') { enviar('apuntado', { usuario: u, puesto: r.puesto, quema: true }); despierta?.(); } else if (r.tipo === 'charla') { if (r.texto && /[\p{L}\p{N}]/u.test(r.texto)) enviar('charla', { usuario: u, texto: r.texto }); } else if (r.tipo !== 'fila') enviar(r.tipo, r);
   pronto();
 };
 const gracias = (usuario, tipo, d = {}) => { if (!usuario || !club.limpio(usuario)) return; club.sentar(usuario); cambia = true; enviar('gracias', { usuario, clase: tipo, ...d }); pronto(); };
