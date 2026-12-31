@@ -62,6 +62,8 @@ function tela(a) {
 const LISO = { traje: '#232a3d', cuero: '#2b2226', sudadera: null };
 function mano(piel, s) { return hueso([P(G.bola, piel, [0, -.05, 0], [.062, .075, .045]), ...[-1, 0, 1].map((i) => P(cap(.019, .055), piel, [i * .036, -.14 + abs(i) * .012, .012], 1, [-.15, 0, i * .12])), P(cap(.02, .045), piel, [-s * .062, -.06, .03], 1, [-.2, 0, -s * .75])]); }
 
+// Una sola mancha compartida: cien tomates cuestan casi lo mismo que uno
+const MANCHA = mergeGeometries([P(G.mini, '#d8281e', [0, 0, 0], [.13, .1, .03]), P(G.mini, '#ff5a3c', [.03, .02, .012], [.06, .05, .025]), P(G.mini, '#d8281e', [.05, -.12, 0], [.03, .07, .02]), P(G.mini, '#f6d36a', [-.03, -.02, .03], .013)]); MANCHA.comun = true;
 export function crear(nombre, { look = 0, fijo = null, sentado = false } = {}) {
   const a = fijo ?? aspecto(nombre, look), g = new T.Group(), cuerpo = new T.Group(), cab = new T.Group(), H = a.alto, W = a.ancho, piel = a.piel, manga = LISO[a.ropa] ?? a.c1, B = a.cuerpo;
   g.add(cuerpo); cuerpo.position.y = sentado ? .1 : .56; cab.position.y = .72 + H * .86; cuerpo.add(cab);
@@ -90,7 +92,7 @@ export function crear(nombre, { look = 0, fijo = null, sentado = false } = {}) {
 
   const o = { g, cuerpo, cab, brazos, piernas, a, modo: 'quieto', habla: 0, boca: null, acento: 0, golpe: 0, fase: random() * 9, mira: [0, 0], risa: 0, pena: 0, extra: [] }, S = { gx: 0, gz: 0, cx: 0, cy: 0, cz: 0, y: 0, b: [[0, 0, 0, 0], [0, 0, 0, 0]] };
   let parp = 1 + random() * 3, gesto = 0, G2 = [0, 0, 0, 0]; const alza = cuerpo.position.y;
-  o.gesto = () => { gesto = 0; }; o.manchar = () => { const m = hueso([P(G.mini, '#d8281e', [0, 0, 0], [.13, .1, .03]), P(G.mini, '#ff5a3c', [.03, .02, .012], [.06, .05, .025]), P(G.mini, '#d8281e', [.05, -.12, 0], [.03, .07, .02]), P(G.mini, '#f6d36a', [-.03, -.02, .03], .013)], brillante), x = (random() - .5) * W * 1.1, y = (random() - .3) * H * .9; m.position.set(x, y, zs(a, x, y) + .01); m.rotation.y = x * 1.8; cab.add(m); o.extra.push(m); if (o.extra.length > 16) { const v = o.extra.shift(); v.geometry.dispose(); cab.remove(v); } }; o.limpiar = () => { for (const v of o.extra.splice(0)) { v.geometry.dispose(); cab.remove(v); } };
+  o.gesto = () => { gesto = 0; }; o.manchar = () => { const m = new T.Mesh(MANCHA, brillante), x = (random() - .5) * W * 1.1, y = (random() - .3) * H * .9; m.position.set(x, y, zs(a, x, y) + .01); m.rotation.y = x * 1.8; cab.add(m); o.extra.push(m); if (o.extra.length > 16) { cab.remove(o.extra.shift()); } }; o.limpiar = () => { for (const v of o.extra.splice(0)) cab.remove(v); };
   o.corona = (si) => { if (o.cor) { cab.remove(o.cor); o.cor = null; } if (!si) return; const l = [P(new T.CylinderGeometry(W * .72, W * .66, .1, 26, 1, true), '#ffcf3f')]; for (let i = 0; i < 7; i++) { const t = i / 7 * PI * 2; l.push(P(G.cono, '#ffcf3f', [sin(t) * W * .7, .12, cos(t) * W * .7], [.055, .16, .035], [0, t, 0]), P(G.mini, i % 2 ? '#ff4f6d' : '#5ad1ff', [sin(t) * W * .74, .0, cos(t) * W * .74], .026)); } o.cor = new T.Mesh(mergeGeometries(l), new T.MeshStandardMaterial({ vertexColors: true, roughness: .25, metalness: .5, side: T.DoubleSide, emissive: '#6a4300' })); o.cor.position.y = H * 1.06 + (['gorro', 'tupe', 'afro', 'mono'].includes(a.pelo) ? .16 : .02); o.cor.rotation.z = -.12; cab.add(o.cor); };
   // brazo: [adelante, afuera, codo, giro]
   o.mover = (dt, t) => {
@@ -110,7 +112,7 @@ export function crear(nombre, { look = 0, fijo = null, sentado = false } = {}) {
     const bo = o.habla > .02 && o.boca; if (bo) { const w = min(1, dt * 24); o.ab = (o.ab ?? 0) + (o.boca[0] - (o.ab ?? 0)) * w; o.an = (o.an ?? 1) + (o.boca[1] - (o.an ?? 1)) * w; } const ab = max(bo ? o.ab : o.habla > .02 ? .22 + abs(sin(f * 13) * sin(f * 7.3)) * .85 * o.habla : 0, R * .95, m === 'cae' ? 1.3 : 0, m === 'triunfo' ? .8 : 0); abierta.visible = ab > .1; linea.visible = !abierta.visible; abierta.scale.set((bo ? o.an : 1) + R * .25, max(.15, ab), 1); linea.rotation.z = m === 'triste' ? .12 : .04; linea.scale.x = o.pena ? .7 : 1;
     o.risa = max(0, R - dt * .55);
   };
-  o.soltar = () => { g.traverse((x) => { if (x.isMesh) x.geometry.dispose(); }); g.removeFromParent(); }; return o;
+  o.soltar = () => { g.traverse((x) => { if (x.isMesh && !x.geometry.comun) x.geometry.dispose(); }); g.removeFromParent(); }; return o;
 }
 // La dueña del club
 export const DUENA = { a: false, piel: '#f0b99a', pelo: 'colmena', colorPelo: '#a43fa0', bigote: false, barba: false, gafas: true, cejas: .75, nariz: 1, narizT: 1.15, ancho: .43, alto: .54, quijada: .35, ojos: 1.15, sep: .155, parpado: .75, cuerpo: 1.2, ropa: 'brillos', c1: '#1f9d8a', c2: '#b8ffe9', pantalon: '#1f9d8a', zapato: '#d8433b', labios: '#d3203f', guante: '#f4f0ff', vestido: true };
