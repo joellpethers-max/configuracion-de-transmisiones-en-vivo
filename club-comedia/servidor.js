@@ -40,7 +40,7 @@ function abrirVentana(direccion) {
 const pantallas = new Set(), enviar = (tipo, d = {}) => { for (const r of pantallas) r.write(`data: ${JSON.stringify({ ...d, tipo })}\n\n`); };
 const estado = () => enviar('estado', club.estado()), sala = () => enviar('sala', { lista: club.sala() });
 let chat = demo ? 'demo' : 'esperando';
-const inicio = () => ({ tipo: 'inicio', ...club.estado(), sala: club.sala(), muro: club.muro, voz: config.vozPresentadora, clips: config.clips, sonido: win, chat });
+const inicio = () => ({ tipo: 'inicio', ...club.estado(), sala: club.sala(), muro: club.muro, voz: config.vozPresentadora, clips: config.clips, sonido: win, chat, acto: club.acto?.usuario ?? null, actoLook: club.looks.get(club.acto?.usuario) ?? 0 });
 
 // Una frase no termina hasta que la pantalla avisa de que la voz acabó
 let dicho = { id: 0 };
@@ -119,19 +119,19 @@ const clip = (clase, nombre, risas, vale) => enviar('finClip', { clase, nombre, 
 // Un número: presentación, chiste, voto y veredicto
 async function numero(x, { clase = 'chiste', frase = club.presentar(x), voto = config.segundosVoto, veredicto = true } = {}) {
   enviar('escena', { usuario: x.usuario, look: club.looks.get(x.usuario) ?? 0, clase, rey: x.usuario === club.rey, prestado: !!x.prestado }); if (frase) await ella(frase);
-  club.abrir(x.usuario); enviar('empieza', { usuario: x.usuario }); await esperar(500);
+  club.abrir(x.usuario); enviar('empieza', { usuario: x.usuario }); await esperar(150);
   try {
-    for (const [i, t] of x.partes.entries()) { if (saltar || club.hundido()) break; if (i) await esperar(750); await decir('comico', t, x.usuario, { remate: i === x.partes.length - 1 }); }
+    for (const [i, t] of x.partes.entries()) { if (saltar || club.hundido()) break; if (i) await esperar(350); await decir('comico', t, x.usuario, { remate: i === x.partes.length - 1 }); }
     if (!saltar) { enviar('vota', { segundos: voto / ritmo }); await votar(voto * 1000); }
   } finally { var f = club.cerrar(!saltar); }
-  const cortado = fuera(); enviar('veredicto', { ...f, nivel: cortado ? 'grillos' : f.nivel, cortado }); await esperar(f.nivel === 'tomatazo' ? 2300 : 1300);
+  const cortado = fuera(); enviar('veredicto', { ...f, nivel: cortado ? 'grillos' : f.nivel, cortado }); await esperar(f.nivel === 'tomatazo' ? 2200 : 900);
   if (veredicto && !cortado) await ella(club.comentario(f.nivel, x.usuario, x.partes.join(' ')));
-  await esperar(1600); clip(clase === 'chiste' ? f.nivel : clase, x.usuario, f.risas, !cortado && (f.nivel === 'tomatazo' || f.risas >= config.clipsRisasMinimas)); enviar('sale', { nivel: f.nivel }); estado(); guardar(); await esperar(1300); return f;
+  await esperar(700); clip(clase === 'chiste' ? f.nivel : clase, x.usuario, f.risas, !cortado && (f.nivel === 'tomatazo' || f.risas >= config.clipsRisasMinimas)); enviar('sale', { nivel: f.nivel }); estado(); guardar(); await esperar(1300); return f;
 }
 async function quemada() {
   const u = club.quemas.shift(); enviar('escena', { usuario: u, look: club.looks.get(u) ?? 0, clase: 'quemada', rey: u === club.rey }); await ella(sacar(DI.quema).replaceAll('{n}', u)); club.abrir(u); enviar('empieza', { usuario: u, quema: true });
-  try { for (const t of club.quemar(u)) { if (saltar) break; await decir('ella', t, null, { golpe: true }); await esperar(1300); } if (!saltar) { enviar('vota', { segundos: 6 / ritmo }); await votar(6000); } } finally { var f = club.cerrar(false); }
-  const cortado = fuera(); enviar('veredicto', { ...f, nivel: 'quemada' }); if (!cortado) await ella(sacar(DI.trasQuema).replaceAll('{n}', u)); await esperar(1200); clip('quemada', u, f.risas, !cortado); enviar('sale', { nivel: 'aplauso' }); await esperar(1300);
+  try { for (const t of club.quemar(u)) { if (saltar) break; await decir('ella', t, null, { golpe: true }); await esperar(800); } if (!saltar) { enviar('vota', { segundos: 6 / ritmo }); await votar(6000); } } finally { var f = club.cerrar(false); }
+  const cortado = fuera(); enviar('veredicto', { ...f, nivel: 'quemada' }); if (!cortado) await ella(sacar(DI.trasQuema).replaceAll('{n}', u)); await esperar(1200); clip('quemada', u, f.risas, !cortado && f.risas + f.buus >= 2); enviar('sale', { nivel: 'aplauso' }); await esperar(1300);
 }
 async function remate() {
   const frase = sacar(REMATES); club.abrirPedido(frase); let l = [];
