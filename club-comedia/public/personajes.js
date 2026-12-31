@@ -18,8 +18,9 @@ const cap = (r, l) => new T.CapsuleGeometry(r, l, 5, 11);
 // Cabeza: esfera estirada a "bloque blando", con quijada. zs() dice dónde está la piel
 const EX = .8, pot = (v) => sign(v) * abs(v) ** EX;
 const forma = (a) => ({ W: a.ancho, H: a.alto, D: a.ancho * .98, k: (y) => 1 + a.quijada * .22 * -y });
+const BASE = (() => { const g = new T.SphereGeometry(1, 34, 26); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return mergeVertices(g); })();
 function cabeza(a) {
-  const g = new T.SphereGeometry(1, 40, 32); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = mergeVertices(g), p = m.attributes.position, f = forma(a);
+  const m = BASE.clone(), p = m.attributes.position, f = forma(a);
   for (let i = 0; i < p.count; i++) { const y = pot(p.getY(i)), k = f.k(y); p.setXYZ(i, pot(p.getX(i)) * f.W * k, y * f.H, pot(p.getZ(i)) * f.D * k); } m.computeVertexNormals(); return m;
 }
 function zs(a, x, y) { const f = forma(a), Y = y / f.H, k = f.k(Y); return f.D * k * max(0, 1 - abs(x / (f.W * k)) ** (2 / EX) - abs(Y) ** (2 / EX)) ** (EX / 2); }

@@ -14,7 +14,8 @@ public static class Sonido {
     var en = (IEnumerador)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
     IDispositivo d; Ok(en.GetDefault(0, 0, out d)); object o; var g = new Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"); Ok(d.Activate(ref g, 23, IntPtr.Zero, out o)); var c = (ICliente)o;
     IntPtr f; Ok(c.GetMixFormat(out f)); int can = Marshal.ReadInt16(f, 2), hz = Marshal.ReadInt32(f, 4), bits = Marshal.ReadInt16(f, 14); if (bits != 32) throw new Exception("formato " + bits);
-    Ok(c.Initialize(0, 0x20000, 5000000, 0, f, IntPtr.Zero)); g = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"); Ok(c.GetService(ref g, out o)); var cap = (ICaptura)o; Ok(c.Start());
+    Ok(c.Initialize(0, 0x20000, 20000000, 0, f, IntPtr.Zero)); g = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"); Ok(c.GetService(ref g, out o)); var cap = (ICaptura)o; Ok(c.Start());
+    try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal; } catch (Exception) { }
     var s = Console.OpenStandardOutput(); var h = Encoding.ASCII.GetBytes(hz + "\n"); s.Write(h, 0, h.Length); s.Flush();
     var reloj = Stopwatch.StartNew(); long hechos = 0; var x = new float[0];
     while (true) {
