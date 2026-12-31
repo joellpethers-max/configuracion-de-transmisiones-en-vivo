@@ -1,0 +1,31 @@
+// Todo el sonido se fabrica aquí: nada con derechos de autor
+let A, sal, mus; const { random, sin, PI, min } = Math;
+export function iniciar() { if (A) { A.resume(); return; } A = new AudioContext(); const c = A.createDynamicsCompressor(); c.connect(A.destination); sal = A.createGain(); sal.gain.value = .55; sal.connect(c); mus = A.createGain(); mus.gain.value = 0; mus.connect(c); jazz(); }
+let ruido; const blanco = () => { if (!ruido) { ruido = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1; } const s = A.createBufferSource(); s.buffer = ruido; s.loop = true; s.loopStart = random(); return s; };
+const env = (t, a, p, d, x = sal) => { const g = A.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(p, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(x); return g; };
+function tono(f, t, d, tipo = 'sine', v = .2, f2, x) { const o = A.createOscillator(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); o.connect(env(t, .006, v, d, x)); o.start(t); o.stop(t + d + .1); }
+function soplo(t, d, f, v, q = 1, tipo = 'bandpass', x) { const s = blanco(), b = A.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; s.connect(b); b.connect(env(t, .003, v, d, x)); s.start(t); s.stop(t + d + .1); }
+// Una voz humana sencilla: zumbido por dos resonancias
+function voz(t, d, f, vocal, v, f2 = f) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f2, t + d); const g = env(t, d * .2, v, d); for (const [k, q, w] of vocal) { const b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = k * (.92 + random() * .16); b.Q.value = q; const z = A.createGain(); z.gain.value = w; o.connect(b); b.connect(z); z.connect(g); } o.start(t); o.stop(t + d + .15); }
+const AA = [[760, 7, 1], [1250, 9, .6], [2600, 10, .2]], UU = [[340, 7, 1], [760, 9, .35]];
+const listo = (f) => (...a) => { if (A?.state === 'running') f(A.currentTime + .02, ...a); };
+export const risas = listo((t, n = 6) => { n = min(14, n); for (let i = 0; i < n; i++) { const f = random() < .5 ? 120 + random() * 60 : 220 + random() * 120, p = .15 + random() * .07, k = 4 + random() * 6 | 0, a = t + random() * .5; for (let j = 0; j < k; j++) { const x = a + j * p; voz(x, p * .55, f * (1.25 - j * .035), AA, .16 * (1 - j / k * .6)); soplo(x - .02, .05, 1800, .03); } } });
+export const aplauso = listo((t, s = 3) => { for (let i = 0; i < s * 85; i++) { const u = random() * s; soplo(t + u, .02, 900 + random() * 1600, .2 * Math.min(1, (s - u) * .9, u * 5 + .3), 1.4); } });
+export const buu = listo((t, n = 5) => { for (let i = 0; i < min(9, n + 2); i++) { const f = 95 + random() * 110; voz(t + random() * .35, 1 + random() * .5, f, UU, .3, f * .78); } });
+const caja = (t, v = .3) => { soplo(t, .11, 2600, v, .7); tono(190, t, .07, 'triangle', v * .8, 120); };
+export const redoble = listo((t) => { tono(150, t, .16, 'sine', .7, 55); caja(t + .17, .35); soplo(t + .4, .95, 7200, .3, .6, 'highpass'); tono(120, t + .4, .2, 'sine', .6, 45); });
+export const tambores = listo((t, d = 1.4) => { for (let x = 0; x < d; x += .045) soplo(t + x, .035, 2200, .05 + x / d * .16, .8); soplo(t + d, 1, 6500, .26, .5, 'highpass'); });
+export const grillos = listo((t) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) tono(4300 + (i % 2) * 180, t + i * .55 + j * .05, .035, 'sine', .07); });
+export const splat = listo((t) => { soplo(t, .12, 500, .5, .7, 'lowpass'); tono(220, t, .1, 'sine', .3, 60); });
+export const trampilla = listo((t) => { tono(900, t, .05, 'square', .06); soplo(t + .1, .22, 300, .7, .8, 'lowpass'); tono(1200, t + .66, 1.15, 'sine', .16, 110); soplo(t + 1.85, .3, 160, .9, .7, 'lowpass'); });
+export const fanfarria = listo((t) => { for (const [i, f] of [[0, 392], [.13, 392], [.26, 392], [.4, 523], [.7, 466], [.85, 523]]) for (const k of [1, 1.26, 1.5]) tono(f * k, t + i, i > .8 ? .8 : .13, 'sawtooth', .06); });
+export const tin = listo((t, f = 880) => { tono(f, t, .22, 'triangle', .13); tono(f * 1.5, t + .08, .25, 'triangle', .1); });
+export const golpe = listo((t) => { tono(110, t, .2, 'sine', .6, 45); soplo(t, .06, 1500, .2); });
+export const cohete = listo((t) => { for (let i = 0; i < 4; i++) { tono(400, t + i * .42, .25, 'sine', .06, 1400); soplo(t + .05 + i * .42, .6, 900, .4, .4, 'lowpass'); } });
+export const silbido = listo((t) => { tono(700, t, .25, 'sine', .1, 1900); tono(1900, t + .27, .35, 'sine', .1, 900); });
+// Contrabajo, piano y escobillas en bucle
+function jazz() {
+  const bajo = [[98, 123.5, 146.8, 164.8], [130.8, 164.8, 196, 220], [98, 110, 123.5, 146.8], [146.8, 130.8, 123.5, 110], [130.8, 164.8, 146.8, 138.6], [98, 123.5, 146.8, 123.5], [110, 130.8, 146.8, 185], [98, 146.8, 123.5, 92.5]], ac = [[247, 294, 349], [330, 392, 466], [247, 294, 349], [262, 330, 370], [330, 392, 466], [247, 294, 349], [262, 330, 392], [247, 294, 349]], N = .46; let sig = A.currentTime + .3, k = 0;
+  setInterval(() => { if (A.state !== 'running') return; if (sig < A.currentTime) sig = A.currentTime + .05; while (sig < A.currentTime + 1.2) { const c = (k >> 2) % 8, b = k % 4, t = sig; tono(bajo[c][b], t, .42, 'triangle', .34, 0, mus); soplo(t, .05, 7000, b % 2 ? .1 : .05, .7, 'highpass', mus); if (b % 2) soplo(t + N * .66, .03, 7000, .05, .7, 'highpass', mus); if (b === 1 || (b === 3 && c % 2)) for (const f of ac[c]) tono(f, t + N * .66, .3, 'triangle', .055, 0, mus); sig += N; k++; } }, 400);
+}
+export const musica = (v) => { if (A) mus.gain.setTargetAtTime(v, A.currentTime, .35); };

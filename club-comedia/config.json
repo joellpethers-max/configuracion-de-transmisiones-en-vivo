@@ -1,0 +1,18 @@
+{
+  "vozPresentadora": ["Elena", "Dalia", "Paloma"],
+  "segundosVoto": 9,
+  "segundosRemate": 30,
+  "segundosDuelo": 14,
+  "segundosEntreInvitaciones": 9,
+  "actosPorGala": 10,
+  "actosEntreEspeciales": 3,
+  "clips": true,
+  "clipsRisasMinimas": 2,
+  "clipsPorNoche": 40,
+  "regalos": [
+    { "monedasMinimas": 100, "efecto": "fuegos", "texto": "¡FUEGOS ARTIFICIALES!" },
+    { "monedasMinimas": 10, "efecto": "confeti", "texto": "¡LLUVIA DE CONFETI!" },
+    { "monedasMinimas": 0, "efecto": "flores", "texto": "¡FLORES AL ESCENARIO!" }
+  ],
+  "palabrasProhibidas": ["puta", "puto", "prostitu", "nazi", "hitler", "violar", "violad", "violac", "suicid", "matarme", "matarte", "porno", "sexo", "sexual", "droga", "cocaina", "marihuana", "maric", "negrat", "sudaca", "pene.", "penes.", "vagina", "verga", "mierda", "pendej", "culero", "culo.", "zorra", "coger.", "follar", "cojer.", "pito.", "teta", "pedofil", "retrasad", "mongol", "incest", "masturb", "orgasm", "coño.", "joder.", "chinga", "carajo", "cabron", "hijueput", "malparid", "gonorrea", "concha.", "terroris", "isis.", "aborto"]
+}

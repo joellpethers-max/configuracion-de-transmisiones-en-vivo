@@ -1,0 +1,6 @@
+{
+  "name": "el-tomatazo",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node servidor.js", "demo": "node servidor.js --demo", "test": "node --test" }
+}
