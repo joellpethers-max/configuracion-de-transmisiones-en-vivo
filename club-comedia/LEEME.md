@@ -9,7 +9,10 @@ En LIVE Studio: captura de la ventana **El Tomatazo** en vertical 1080×1920 y *
 ## Qué escribe la gente
 | Escriben | Pasa |
 |---|---|
-| `CHISTE` y su chiste | Suben a contarlo, con voz y personaje propios |
+| Su chiste, tal cual | Suben solos a contarlo, con voz y personaje propios. Si escriben solo la pregunta, el club les pide el final |
+| `DUELO` | Retan a quien acepte escribiendo `DUELO`. Sin rival en 45 s, suben solos |
+| `PUNTOS` | Ven sus puntos: votar 1, terminar la frase 3, cada risa 5, subir 10, ganar duelo 30. Quien más tenga se lleva la corona cada 10 números |
+| `AYUDA` o "¿cómo se juega?" | Sale el cartel con las reglas |
 | `YO` | Suben con un chiste prestado de la casa |
 | `JAJA` o `BUU` | Risas o tomates. Un voto por persona, y nadie se vota a sí mismo |
 | 🍅 | Cada tomate del comentario le da en la cara a quien actúa. Cada 20, tomate gigante |
@@ -21,7 +24,7 @@ Cada pocos números hay **Termina la frase** o un **duelo**. Cada 10 números se
 Los regalos son solo espectáculo (flores, confeti, fuegos): no dan ventaja ni premio.
 
 ## Clips
-Se graban solos en `Vídeos\Clips El Tomatazo`: vertical, con subtítulos, voz y risas. Se guardan los números con 2 risas o más, los tomatazos y las burlas, hasta 40 por noche (quedan los mejores). `textos para publicar.txt` trae una frase para cada uno. **Se graba todo lo que suene en el ordenador**: no pongas música ajena.
+Se graban solos en `Vídeos\Clips El Tomatazo`: vertical, con subtítulos, voz y risas. Se guardan hasta 40 por noche (quedan los de más risas) y los 5 mejores del día se copian en `PARA PUBLICAR`. `textos para publicar.txt` trae una frase para cada uno. **Se graba todo lo que suene en el ordenador**: no pongas música ajena.
 
 ## Ventana negra
 `saltar` corta el número. `bloquear nombre` echa a alguien. Los chistes se filtran, pero escucha siempre: algo puede colarse.

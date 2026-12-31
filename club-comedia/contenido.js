@@ -71,7 +71,8 @@ export const DI = {
   aplauso: ['Bien, {n}. He visto cosas peores. Trabajo aquí.', 'Se han reído. No mucho, pero ha sido legal.', 'Aprobado, {n}. Con lástima, pero aprobado.', 'No está mal. Mi tía lo cuenta peor, y es muda.', 'Correcto, {n}. Como el agua tibia.', 'Una risa digna. Pase por la barra, que hoy tampoco invita la casa.'],
   grillos: ['¿Oyen eso? Son los grillos. Y hasta ellos se van.', 'Silencio. He estado en velorios con más ambiente.', '{n}, eso no fue un chiste. Fue un anuncio.', 'Tranquilo todo el mundo, {n} está bien. El chiste no.', 'Lo voy a explicar en mi casa, despacio, con dibujos.', 'Qué silencio más caro. Gracias, {n}.', 'He oído reír a una silla. Era ella rompiéndose.'],
   tomatazo: ['¡Tomate va! Adiós, {n}. Cuidado con el escalón. Ah, no hay escalón.', '¡Trampilla! Uy, se me resbaló la palanca.', 'Hagan ensalada con {n}. Siguiente.', '{n} ha dejado el edificio. Por abajo.', 'Lo bueno de este chiste, {n}, es que se acabó.', 'Se fue {n}. El sótano ya tiene compañía.', 'El público ha hablado, y olía a tomate.'],
-  vacio: ['¿Nadie se anima? El micrófono no muerde. Yo sí.', 'Escriban la palabra yo, y les presto un chiste. No tengo todo el siglo.', 'El escenario está vacío, como mi cuenta del banco. ¿Quién sube?', 'Escriban chiste, y luego el suyo. O sigan mirando, cobardes elegantes.', 'Si nadie sube, bailo. Y nadie quiere eso.', 'Escriban quémame, y les digo la verdad en la cara. Gratis.', 'Llevo treinta años en el espectáculo y nunca vi tanta timidez junta.'],
+  explica: ['Es muy fácil. Escribe tu chiste en el chat, y subes solo al escenario.', 'Si se ríen, ganas puntos. Si te tiran tomates, se abre el suelo.', 'Y si quieres pelea, escribe duelo. Quien junte más puntos se lleva la corona.'],
+  vacio: ['¿Nadie se anima? El micrófono no muerde. Yo sí.', 'Escriban la palabra yo, y les presto un chiste. No tengo todo el siglo.', 'El escenario está vacío, como mi cuenta del banco. ¿Quién sube?', 'Escriban su chiste en el chat y suben solos. O sigan mirando, cobardes elegantes.', 'Si nadie sube, bailo. Y nadie quiere eso.', 'Escriban quémame, y les digo la verdad en la cara. Gratis.', 'Llevo treinta años en el espectáculo y nunca vi tanta timidez junta.'],
   mio: ['Pues cuento yo.', 'Aprendan, criaturas.', 'Este se lo conté a mi primer marido. Descanse en paz.', 'Atentos, que lo cuento una sola vez.'],
   remate: ['Hora del remate. Yo empiezo la frase y ustedes la terminan.', 'Completen la frase. Leo las mejores, y las peores también, que me divierten.'],
   sinRemate: ['¿Nadie? Le he hablado a plantas con más chispa.', 'Ni una respuesta. Me voy a quitar las pestañas y seguimos.'],
@@ -80,7 +81,7 @@ export const DI = {
   ganaDuelo: ['Gana {n}. El otro puede llorar en el camerino.', '¡{n} se lleva el duelo! No hay trofeo, hay orgullo.'],
   quema: ['Ven aquí, {n}, que te voy a decir lo que tus amigos callan.', '{n} ha pedido que lo quememos. Yo solo obedezco.', 'Acércate, {n}. No, no tanto.'],
   trasQuema: ['Con cariño, {n}. Con poquito, pero con cariño.', 'Ya está, {n}. Ponte hielo.', 'Te lo digo porque te aprecio. Mentira, me pagan. Mentira, tampoco.'],
-  gala: ['¡Se acabó la ronda! La corona de El Tomatazo es para {n}.', 'Los números no mienten, el jurado sí. Gana {n}. ¡Corona!'],
+  gala: ['¡Se acabó la ronda! Con más puntos que nadie, la corona es para {n}.', 'Los números no mienten, el jurado sí. Gana {n}. ¡Corona!'],
 };
 // Comentario a medida según de qué va el chiste
 export const TEMAS = [

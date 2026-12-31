@@ -7,7 +7,7 @@
   "actosPorGala": 10,
   "actosEntreEspeciales": 3,
   "clips": true,
-  "clipsRisasMinimas": 2,
+  "clipsRisasMinimas": 0,
   "clipsPorNoche": 40,
   "regalos": [
     { "monedasMinimas": 100, "efecto": "fuegos", "texto": "¡FUEGOS ARTIFICIALES!" },

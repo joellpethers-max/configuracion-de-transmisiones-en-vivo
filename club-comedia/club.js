@@ -5,6 +5,14 @@ import { aspecto } from './public/aspecto.js';
 const RISA = /(?:^|\W)(?:j[aeio]+j[aeioj]*|ja|a?ha(?:ha)+|x+d+|lol|jsjs\w*)(?:\W|$)|[😂🤣😹😆😄😁]/iu, ABUCHEO = /(?:^|\W)(?:b+u+h*|fuera|tomate|tomatazo|mal[oa]|malisimo|aburrid[oa]|abajo)(?:\W|$)|[🍅👎🥱]/iu;
 const EMPIEZA = /^\W*(?:chiste|ahi va|va uno|c)\b[\s:.,-]*/iu, PARECE = /^\W*(?:que (?:le )?(?:dijo|dice|hace)|cual es el colmo|cual es la|como se (?:dice|llama)|por ?que .*\?|habia una vez|esto es un|iba un|va un|toc,? toc|mama,? mama|doctor,? doctor|sabes? (?:que|por))/;
 const SUBE = /^\W*(?:yo|subo|quiero subir|me subo|dame uno|un chiste|chiste|yo quiero|yo subo|participo)\W*$/, QUEMAME = /quema?me|quemenme|burlate de mi|roast|insultame|criticame/, LOOK = /^\W*(?:look|cambio|otro look|cambiame)\W*$/;
+// Un chiste sube solo, sin palabra clave: pregunta con respuesta, exageración o cuentito
+const PREGUNTA = /^\W*(?:y )?(?:que|cual|como|por ?que|en que|cuantos?|cuantas?|cuando|donde|quien)\b[^?]*\?\W*\w/, TAN = /\b(?:es|era|soy|estoy|esta|tengo|tiene|son)\b.*\btan(?:t[oa]s?)?\b.+\bque\b/, CUENTO = /\b(?:jaimito|pepito|borrach[oa]|(?:le|me) (?:dice|dijo|pregunta|pregunto|contesta|responde)|entra(?:n)? (?:un|una|dos|tres)|llega (?:un|una)|iba[n]? (?:un|una|dos|tres)|estaba[n]? (?:un|una|dos|tres)|va[n]? (?:un|una|dos|tres)|habia una vez|resulta que|mi (?:suegra|ex|espos[oa]|novi[oa]|marido|mujer|jefe|abuel[oa]|perr[oa]|gat[oa]))\b/;
+const CHARLA = /\b(?:live|directo|jueg[oa]s?|juegan?|jugar|leen|lees?|leer|leiste|mi chiste|hola|saludos?|saludame|de donde|sigan?me|sigueme|gracias|por favor|no entiendo|presentadora|eres|estas|estan|vives|tienes|te llamas)\b/;
+const SEGURO = /^\W*(?:que le (?:dijo|dice)|cual es el colmo|en que se parece|habia una vez|(?:va|iba|entra) un|toc,? toc|doctor,? |mama,? |jaimito|pepito)/, YO = /^\W*(?:mi|me|le|fui|hice|compre|llame|quise|sone|empece|conoci|ayer|una vez|tengo|estoy|anoche|hoy)\b.*[.,…:;]\s*\w/, DATO = /\b(?:anos|soy de|aqui en|desde)\b/;
+export const esChiste = (t) => { const s = llano(t), n = s.split(' ').length; return (SEGURO.test(s) && n >= 6) || (!CHARLA.test(s) && YO.test(s) && !DATO.test(s) && n >= 7) || !CHARLA.test(s) && ((PREGUNTA.test(s) && n >= 6) || (TAN.test(s) && n >= 7) || (CUENTO.test(s) && n >= 9)); };
+const AYUDA = /como (?:se )?(?:juega|juego|subo|sube|participo|participa|funciona|hago|entro|va esto)|que (?:hay que|tengo que|se) hac|no entiendo|^\W*(?:ayuda|reglas|instrucciones)\W*$/, DUELO = /^\W*(?:duelo|reto|combate|batalla|pelea|versus|vs|acepto)\b[\s:.,-]*/i, PUNTOS = /^\W*(?:mis )?puntos\W*$/;
+// Una sola cuenta para todo: los puntos. Quien más tenga se lleva la corona
+export const PTS = { voto: 1, idea: 3, risa: 5, subir: 10, duelo: 30 };
 // Chistes a costa de grupos: en un directo cuestan la cuenta
 const GRUPOS = /\b(?:un|una|el|la|los|las|dos|tres) (?:negr[oa]s?|judi[oa]s?|gitan[oa]s?|moros?|chin[oa]s?|gays?|homosexual\w*|lesbianas?|trans|travest\w*|enan[oa]s?|retrasad\w*|mongolic\w*|down|discapacitad\w*|autistas?)\b/, DATOS = /\d[\d\s.-]{6,}\d|@\w|\.com|https?|www/;
 
@@ -16,33 +24,49 @@ export const partir = (t) => { // preparación y remate, para hacer la pausa
 };
 // Cada emoji del comentario es un objeto de verdad en el escenario (hasta 12 por comentario)
 export const objetos = (t) => { const s = String(t ?? ''), n = (re) => Math.min(12, s.match(re)?.length ?? 0), tomates = n(/🍅/gu); return { tomates: tomates || (/\btomat(?:e|es|azo|azos)\b/i.test(s) && s.length < 30 ? 1 : 0), caritas: n(/[😂🤣😹😆😄😁😅]/gu) }; };
+const clave = (t) => llano(t).replace(/[^a-z0-9]/g, '');
 export class Club {
   constructor(config, previo = {}) {
-    this.config = config; this.malas = config.palabrasProhibidas.map(llano); this.muro = previo.muro ?? []; this.looks = new Map(previo.looks ?? []); this.rey = previo.rey ?? null;
-    this.fila = []; this.quemas = []; this.publico = new Map(); this.puntos = new Map(); this.actuaron = new Map(); this.usados = new Set(); this.bloqueados = new Set(); this.actos = 0; this.acto = null; this.duelo = null; this.pedido = null; this.likes = 0;
+    this.config = config; this.malas = config.palabrasProhibidas.map(llano); this.muro = (previo.muro ?? []).map((m) => ({ usuario: m.usuario, fecha: m.fecha, puntos: m.puntos ?? PTS.subir + m.risas * PTS.risa })); this.looks = new Map(previo.looks ?? []); this.rey = previo.rey ?? null;
+    this.fila = []; this.quemas = []; this.publico = new Map(); this.puntos = new Map(); this.actuaron = new Map(); this.usados = new Set(); this.bloqueados = new Set(); this.actos = 0; this.acto = null; this.duelo = null; this.pedido = null; this.likes = 0; this.medias = new Map(); this.reto = null; this.parejas = [];
   }
   aspecto(n) { return aspecto(n, this.looks.get(n) ?? 0); }
   limpio(t) { const s = llano(t), junto = s.replace(/[^a-z0-9ñ ]/g, '').replace(/(.)\1{2,}/g, '$1'), pal = junto.split(' '); return !GRUPOS.test(s) && !DATOS.test(s) && !this.malas.some((m) => pal.some((p) => (m.endsWith('.') ? p === m.slice(0, -1) : p.startsWith(m))) || (m.length > 5 && junto.replace(/ /g, '').includes(m))); }
-  bloquear(n) { const k = llano(n); this.bloqueados.add(k); this.fila = this.fila.filter((x) => llano(x.usuario) !== k); this.quemas = this.quemas.filter((x) => llano(x) !== k); for (const x of [...this.publico.keys()]) if (llano(x) === k) this.publico.delete(x); this.pedido?.lista.delete(n); if (this.rey && llano(this.rey) === k) this.rey = null; this.muro = this.muro.filter((m) => llano(m.usuario) !== k); }
+  bloquear(n) { const k = llano(n); this.bloqueados.add(k); this.fila = this.fila.filter((x) => llano(x.usuario) !== k); this.quemas = this.quemas.filter((x) => llano(x) !== k); this.parejas = this.parejas.filter((p) => p.every((x) => llano(x.usuario) !== k)); if (this.reto && llano(this.reto.usuario) === k) this.reto = null; for (const x of [...this.puntos.keys()]) if (llano(x) === k) this.puntos.delete(x); for (const x of [...this.publico.keys()]) if (llano(x) === k) this.publico.delete(x); this.pedido?.lista.delete(n); if (this.rey && llano(this.rey) === k) this.rey = null; this.muro = this.muro.filter((m) => llano(m.usuario) !== k); }
   sentar(u) { const nuevo = !this.publico.has(u); this.publico.delete(u); this.publico.set(u, 1); if (this.publico.size > 400) this.publico.delete(this.publico.keys().next().value); return nuevo; }
+  sumar(u, n) { if (u) this.puntos.set(u, (this.puntos.get(u) ?? 0) + n); }
   comentar(usuario, texto) {
     const t = String(texto ?? '').replace(/[\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 260); if (!usuario || !t || this.bloqueados.has(llano(usuario)) || !this.limpio(usuario)) return { tipo: 'nada' };
     const nuevo = this.sentar(usuario), s = llano(t), r = (tipo, d = {}) => ({ tipo, usuario, nuevo, ...d });
-    if (this.duelo?.votando) { const v = s.match(/^\W*([12ab])\W*$/)?.[1]; if (v && !this.duelo.quienes.includes(usuario)) { this.duelo.votos.set(usuario, v === '1' || v === 'a' ? 0 : 1); return r('voto', { votos: this.votosDuelo() }); } }
+    if (this.duelo?.votando) { const v = s.match(/^\W*([12ab])\W*$/)?.[1]; if (v && !this.duelo.quienes.includes(usuario)) { if (!this.duelo.votos.has(usuario)) this.sumar(usuario, PTS.voto); this.duelo.votos.set(usuario, v === '1' || v === 'a' ? 0 : 1); return r('voto', { votos: this.votosDuelo() }); } }
     if (LOOK.test(s)) { this.looks.set(usuario, (this.looks.get(usuario) ?? 0) + 1); return r('look'); }
     if (QUEMAME.test(s)) { if (this.quemas.includes(usuario) || this.quemas.length > 30) return r('nada'); this.quemas.push(usuario); return r('quema', { puesto: this.quemas.length }); }
+    if (PUNTOS.test(s)) { const l = [...this.puntos].sort((a, b) => b[1] - a[1]), i = l.findIndex(([u]) => u === usuario); return r('puntos', { puntos: l[i]?.[1] ?? 0, lugar: i + 1 }); }
+    if (AYUDA.test(s)) return r('ayuda');
+    if (DUELO.test(s)) return this.#retar(usuario, t.replace(DUELO, '').replace(/@\S+/g, '').replace(/^\W*(?:chiste|con \S+|a \S+)\W*/i, '').trim(), /^\W*acepto/.test(s), r);
+    // Dejó solo la pregunta: el siguiente comentario suyo es el final del chiste
+    const media = this.medias.get(usuario); if (media) { if (Date.now() > media.hasta || EMPIEZA.test(s) || SUBE.test(s)) this.medias.delete(usuario); else if (/[a-z0-9]/.test(s) && !(this.acto && RISA.test(t) && s.length < 12) && !ABUCHEO.test(s)) { this.medias.delete(usuario); return this.#apuntar(usuario, `${media.t} ${t}`, r); } }
     if (SUBE.test(s)) return this.#apuntar(usuario, null, r);
-    if (EMPIEZA.test(s) || PARECE.test(s)) { const c = t.replace(/^\W*(?:chiste|ah[ií] va|va uno|c)\b[\s:.,-]*/iu, ''); if (c.length >= 8) return this.#apuntar(usuario, c, r); }
+    if (EMPIEZA.test(s) || (PARECE.test(s) && (SEGURO.test(s) || !CHARLA.test(s))) || (!this.pedido && esChiste(t))) { const c = t.replace(/^\W*(?:chiste|ah[ií] va|va uno|c)\b[\s:.,-]*/iu, ''); if (c.length >= 8) { if (/\?\W*$/.test(c) && c.indexOf('?') >= c.replace(/\W+$/, '').length) { if (!this.limpio(c)) return r('rechazo'); this.medias.set(usuario, { t: c, hasta: Date.now() + 120_000 }); if (this.medias.size > 100) this.medias.delete(this.medias.keys().next().value); return r('falta'); } return this.#apuntar(usuario, c, r); } }
     if (this.acto && !this.acto.cerrado) {
       const v = RISA.test(t) ? 1 : ABUCHEO.test(s) || ABUCHEO.test(t) ? -1 : 0;
-      if (v && usuario !== this.acto.usuario) { const antes = this.acto.votos.get(usuario); this.acto.votos.set(usuario, v); return r(v > 0 ? 'risa' : 'buu', { otra: antes === v, ...this.cuenta() }); }
+      if (v && usuario !== this.acto.usuario) { const antes = this.acto.votos.get(usuario); if (antes === undefined) this.sumar(usuario, PTS.voto); this.acto.votos.set(usuario, v); return r(v > 0 ? 'risa' : 'buu', { otra: antes === v, ...this.cuenta() }); }
     }
-    if (this.pedido && t.length >= 3 && t.length <= 140 && !RISA.test(t)) { if (!this.limpio(t)) return r('rechazo'); this.pedido.lista.set(usuario, t); return r('idea', { van: this.pedido.lista.size }); }
+    if (this.pedido && t.length >= 3 && t.length <= 140 && !RISA.test(t)) { if (!this.limpio(t)) return r('rechazo'); if (!this.pedido.lista.has(usuario)) this.sumar(usuario, PTS.idea); this.pedido.lista.set(usuario, t); return r('idea', { van: this.pedido.lista.size }); }
     return r('charla', { texto: this.limpio(t) ? t.slice(0, 60) : '' });
   }
+  // Quien pide duelo espera rival; el siguiente que lo pida, se enfrenta
+  #retar(usuario, texto, acepta, r) {
+    if (texto.length < 8) texto = null; if (texto && !this.limpio(texto)) return r('rechazo');
+    if (this.reto?.usuario === usuario || this.parejas.some((p) => p.some((x) => x.usuario === usuario))) return r('nada'); if (acepta && !this.reto) return r('charla', { texto: '' });
+    const i = this.fila.findIndex((x) => x.usuario === usuario), x = i >= 0 ? this.fila.splice(i, 1)[0] : { usuario, texto: null, k: null, veces: 0 }; if (texto) { x.texto = texto; x.k = clave(texto); }
+    if (!this.reto) { this.reto = { ...x, desde: Date.now() }; return r('reto'); } const rival = this.reto; this.reto = null; this.parejas.push([rival, x]); return r('pareja', { rival: rival.usuario });
+  }
+  // Si nadie acepta en un rato, sube igual por su cuenta
+  caducarReto(ms) { const x = this.reto; if (!x || Date.now() - x.desde < ms) return null; this.reto = null; this.fila.unshift(x); return x.usuario; }
   #apuntar(usuario, texto, r) {
     if (texto && !this.limpio(texto)) return r('rechazo');
-    const k = texto && llano(texto).replace(/[^a-z0-9]/g, ''), ya = this.fila.find((x) => x.usuario === usuario);
+    const k = texto && clave(texto), ya = this.fila.find((x) => x.usuario === usuario) ?? [this.reto, ...this.parejas.flat()].find((x) => x?.usuario === usuario);
     if (texto && this.usados.has(k)) return r('repetido');
     if (ya) { if (texto) { ya.texto = texto; ya.k = k; } return r('fila', { puesto: this.fila.indexOf(ya) + 1, cambio: true }); }
     if (this.fila.length >= 200) return r('nada');
@@ -50,7 +74,8 @@ export class Club {
     const x = { usuario, texto, k, veces: this.actuaron.get(usuario) ?? 0 }; let i = this.fila.findIndex((y) => y.veces > x.veces); if (i < 0) i = this.fila.length; this.fila.splice(i, 0, x);
     return r('fila', { puesto: i + 1 });
   }
-  siguiente() { const x = this.fila.shift(); if (!x) return null; if (x.k) this.usados.add(x.k); return { ...x, prestado: !x.texto, partes: x.texto ? partir(x.texto) : sacar(CHISTES) }; }
+  siguiente() { const x = this.fila.shift(); return x ? this.preparar(x) : null; }
+  preparar(x) { if (x.k) this.usados.add(x.k); return { ...x, prestado: !x.texto, partes: x.texto ? partir(x.texto) : sacar(CHISTES) }; }
   cuenta() { let risas = 0, buus = 0; for (const v of this.acto?.votos.values() ?? []) v > 0 ? risas++ : buus++; return { risas, buus }; }
   abrir(usuario) { this.acto = { usuario, votos: new Map(), cerrado: false }; }
   // La trampilla se abre antes de tiempo si el abucheo es claro
@@ -58,23 +83,23 @@ export class Club {
   cerrar(suma = true) {
     const { risas, buus } = this.cuenta(), usuario = this.acto.usuario; this.acto.cerrado = true; this.acto = null; this.actos++;
     const nivel = buus >= 2 && buus > risas ? 'tomatazo' : risas >= 3 && risas >= buus * 2 ? 'ovacion' : risas > 0 ? 'aplauso' : 'grillos';
-    if (suma && usuario) { this.actuaron.set(usuario, (this.actuaron.get(usuario) ?? 0) + 1); this.puntos.set(usuario, Math.max(this.puntos.get(usuario) ?? 0, risas - buus)); }
-    return { usuario, risas, buus, nivel };
+    const puntos = suma && usuario ? PTS.subir + risas * PTS.risa : 0; if (puntos) { this.actuaron.set(usuario, (this.actuaron.get(usuario) ?? 0) + 1); this.sumar(usuario, puntos); }
+    return { usuario, risas, buus, nivel, puntos };
   }
   abrirDuelo(a, b) { this.duelo = { quienes: [a, b], votos: new Map(), votando: false }; }
   votosDuelo() { const v = [0, 0]; for (const x of this.duelo?.votos.values() ?? []) v[x]++; return v; }
-  cerrarDuelo() { const v = this.votosDuelo(), q = this.duelo.quienes; this.duelo = null; const gana = v[0] === v[1] ? null : q[v[0] > v[1] ? 0 : 1]; if (gana) this.puntos.set(gana, Math.max(this.puntos.get(gana) ?? 0, Math.max(...v))); return { votos: v, gana }; }
+  cerrarDuelo() { const v = this.votosDuelo(), q = this.duelo.quienes; this.duelo = null; const gana = v[0] === v[1] ? null : q[v[0] > v[1] ? 0 : 1]; for (const u of q) this.sumar(u, u === gana ? PTS.duelo : PTS.subir); return { votos: v, gana, puntos: PTS.duelo }; }
   abrirPedido(frase) { this.pedido = { frase, lista: new Map() }; }
   cerrarPedido(n) { const l = [...this.pedido.lista].filter(([u]) => !this.bloqueados.has(llano(u))).map(([usuario, texto]) => ({ usuario, texto, o: (this.actuaron.get(usuario) ?? 0) + Math.random() })).sort((a, b) => a.o - b.o).slice(0, n); this.pedido = null; return l; }
-  top() { return [...this.puntos].filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([usuario, risas]) => ({ usuario, risas })); }
-  gala() { const top = this.top(); if (!top.length) return null; this.rey = top[0].usuario; this.muro = [...this.muro.filter((m) => m.usuario !== this.rey || m.risas > top[0].risas), ...(this.muro.some((m) => m.usuario === this.rey && m.risas > top[0].risas) ? [] : [{ ...top[0], fecha: new Date().toLocaleDateString('es') }])].sort((a, b) => b.risas - a.risas).slice(0, 10); this.puntos.clear(); return { rey: this.rey, top, muro: this.muro }; }
+  top() { return [...this.puntos].filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([usuario, puntos]) => ({ usuario, puntos })); }
+  gala() { const top = this.top(); if (!top.length) return null; this.rey = top[0].usuario; this.muro = [...this.muro.filter((m) => m.usuario !== this.rey || m.puntos > top[0].puntos), ...(this.muro.some((m) => m.usuario === this.rey && m.puntos > top[0].puntos) ? [] : [{ ...top[0], fecha: new Date().toLocaleDateString('es') }])].sort((a, b) => b.puntos - a.puntos).slice(0, 10); this.puntos.clear(); return { rey: this.rey, top, muro: this.muro }; }
   comentario(nivel, usuario, texto) { const tema = TEMAS.find(([re]) => re.test(llano(texto ?? ''))); return (tema && nivel !== 'ovacion' && nivel !== 'tomatazo' && Math.random() < .75 ? elegir(tema[1]) : sacar(DI[nivel])).replaceAll('{n}', usuario); }
   presentar(x) { const l = x.usuario === this.rey ? DI.rey : x.prestado ? DI.prestado : this.actuaron.get(x.usuario) ? DI.vuelve : DI.presenta; return sacar(l).replaceAll('{n}', x.usuario); }
   quemar(usuario) {
     const p = this.aspecto(usuario), l = [elegir(QUEMA.pelo[p.pelo]), elegir(QUEMA.ropa[p.ropa])]; if (p.bigote) l.push(elegir(QUEMA.bigote)); if (p.barba) l.push(elegir(QUEMA.barba)); if (p.gafas) l.push(elegir(QUEMA.gafas)); if (p.narizT > 1.15) l.push(elegir(QUEMA.nariz)); if (p.alto > .6) l.push(elegir(QUEMA.cabeza));
     return [...l.sort(() => Math.random() - .5).slice(0, 2), sacar(QUEMA.final).replaceAll('{n}', usuario)];
   }
-  estado() { const top = this.top(); return { siguen: this.fila.slice(0, 3).map((x) => x.usuario), fila: this.fila.length, top: top[0] ?? null, rey: this.rey, faltan: Math.max(0, this.config.actosPorGala - (this.actos % this.config.actosPorGala)) }; }
+  estado() { const top = this.top(); return { siguen: this.fila.slice(0, 3).map((x) => x.usuario), fila: this.fila.length, reto: this.reto?.usuario ?? null, top: top[0] ?? null, rey: this.rey, faltan: Math.max(0, this.config.actosPorGala - (this.actos % this.config.actosPorGala)) }; }
   sala() { return [...this.publico.keys()].slice(-8).map((usuario) => ({ usuario, look: this.looks.get(usuario) ?? 0 })); }
   guardar() { return { muro: this.muro, rey: this.rey, looks: [...this.looks].slice(-500) }; }
 }

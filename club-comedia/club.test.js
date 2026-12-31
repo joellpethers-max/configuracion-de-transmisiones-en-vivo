@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Club, objetos, partir } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
+import { Club, esChiste, objetos, partir, PTS } from './club.js'; import { CHISTES, DI, QUEMA, REMATES } from './contenido.js'; import { PELOS, ROPAS } from './public/aspecto.js';
 const config = JSON.parse(readFileSync(new URL('config.json', import.meta.url))), nuevo = () => new Club(config);
 test('se apuntan con chiste propio, con uno prestado o sin la palabra', () => {
   const c = nuevo(); assert.equal(c.comentar('ana', 'CHISTE ¿Qué hace una abeja? Zumba').tipo, 'fila'); assert.equal(c.comentar('beto', 'yo').tipo, 'fila'); assert.equal(c.comentar('caro', '¿Qué le dijo un pez a otro? nada').puesto, 3); assert.equal(c.comentar('dani', 'hola de donde son').tipo, 'charla');
@@ -23,7 +23,7 @@ test('filtro: insultos, grupos y datos fuera; lo normal pasa', () => {
   assert.equal(c.comentar('ana', 'chiste va un nazi al bar').tipo, 'rechazo'); assert.equal(c.comentar('putamadre', 'yo').tipo, 'nada');
 });
 test('duelo, remate, gala y bloqueo', () => {
-  const c = nuevo(); c.abrirDuelo('ana', 'beto'); c.duelo.votando = true; assert.equal(c.comentar('ana', '1').tipo, 'charla'); c.comentar('x', '2'); c.comentar('y', 'B'); c.comentar('z', '1'); assert.deepEqual(c.cerrarDuelo(), { votos: [1, 2], gana: 'beto' });
+  const c = nuevo(); c.abrirDuelo('ana', 'beto'); c.duelo.votando = true; assert.equal(c.comentar('ana', '1').tipo, 'charla'); c.comentar('x', '2'); c.comentar('y', 'B'); c.comentar('z', '1'); assert.deepEqual(c.cerrarDuelo(), { votos: [1, 2], gana: 'beto', puntos: PTS.duelo });
   c.abrirPedido('x'); c.comentar('m', 'comía aire'); c.comentar('n', 'el perro me prestaba dinero'); assert.equal(c.cerrarPedido(3).length, 2);
   const g = c.gala(); assert.equal(g.rey, 'beto'); assert.equal(c.muro.length, 1); assert.equal(c.gala(), null); c.comentar('beto', 'yo'); c.bloquear('Beto'); assert.equal(c.fila.length, 0); assert.equal(c.rey, null); assert.equal(c.comentar('beto', 'yo').tipo, 'nada'); assert.doesNotThrow(() => new Club(config, JSON.parse(JSON.stringify(c.guardar()))));
 });
@@ -35,4 +35,22 @@ test('partir encuentra el remate', () => { assert.deepEqual(partir('Va un pato a
 test('cada emoji es un objeto, con tope, y sigue siendo un solo voto', () => {
   assert.deepEqual(objetos('🍅🍅🍅'), { tomates: 3, caritas: 0 }); assert.deepEqual(objetos('jaja 😂🤣 🍅'), { tomates: 1, caritas: 2 }); assert.deepEqual(objetos('tomate'), { tomates: 1, caritas: 0 }); assert.deepEqual(objetos('hola'), { tomates: 0, caritas: 0 }); assert.equal(objetos('🍅'.repeat(50)).tomates, 12);
   const c = nuevo(); c.abrir('ana'); c.comentar('b', '🍅🍅🍅🍅'); c.comentar('b', '🍅'); assert.deepEqual(c.cuenta(), { risas: 0, buus: 1 });
+});
+test('los chistes suben solos; la charla normal no', () => {
+  for (const t of ['¿Qué hace un pez en el cine? Nada especial', 'por que el libro de mates esta triste? porque tiene muchos problemas', 'Mi casa es tan pequeña que hay que salir para cambiar de idea', 'Jaimito llega a la escuela y la maestra le dice que por qué llega tarde', 'mi suegra vino a casa por un dia y ya tiene llave y perro', 'cómo se despiden los químicos? ácido un placer', 'entra un caballo a un bar y el mesero pregunta por esa cara tan larga']) { assert.ok(esChiste(t), t); assert.equal(nuevo().comentar('u', t).tipo, 'fila', t); }
+  for (const t of ['hola a todos saludos desde Colombia', 'de donde eres? yo soy de Peru amigos', 'que bueno esta este live me encanta', 'por que no leen mi chiste? ya lo mandé', 'como estas? yo muy bien gracias', 'jajaja que risa', 'me gusta mucho la señora del pelo morado']) assert.notEqual(nuevo().comentar('u', t).tipo, 'fila', t);
+  for (const x of CHISTES) if (x[0].endsWith('?')) assert.equal(nuevo().comentar('u', x.join(' ')).tipo, 'fila', x[0]);
+});
+test('pregunta sola: espera el final de la misma persona', () => {
+  const c = nuevo(); assert.equal(c.comentar('ana', '¿Qué le dijo un techo a otro techo?').tipo, 'falta'); assert.equal(c.comentar('beto', 'nada').tipo, 'charla'); assert.equal(c.comentar('ana', 'Techo de menos').tipo, 'fila'); assert.deepEqual(c.siguiente().partes, ['¿Qué le dijo un techo a otro techo?', 'Techo de menos']);
+});
+test('duelo pedido por el chat, con rival o sin él', () => {
+  const c = nuevo(); assert.equal(c.comentar('ana', 'DUELO').tipo, 'reto'); assert.equal(c.comentar('ana', 'duelo').tipo, 'nada'); assert.equal(c.estado().reto, 'ana'); assert.equal(c.comentar('ana', '¿Qué hace una abeja? Zumba').tipo, 'fila'); assert.equal(c.fila.length, 0);
+  const r = c.comentar('beto', 'acepto'); assert.equal(r.tipo, 'pareja'); assert.equal(r.rival, 'ana'); const [a, b] = c.parejas.shift().map((x) => c.preparar(x)); assert.equal(a.partes[1], 'Zumba'); assert.equal(b.partes.length, 2);
+  c.comentar('caro', 'duelo'); assert.equal(c.caducarReto(60_000), null); assert.equal(c.caducarReto(0), 'caro'); assert.equal(c.siguiente().usuario, 'caro'); c.comentar('dani', 'reto'); c.bloquear('dani'); assert.equal(c.reto, null);
+});
+test('puntos: votar, subir, risas y duelo; ayuda y consulta', () => {
+  const c = nuevo(); c.abrir('ana'); c.comentar('b', '😂'); c.comentar('b', '🍅'); c.comentar('b', '😂'); c.comentar('c', 'jaja'); assert.equal(c.cerrar().puntos, PTS.subir + 2 * PTS.risa); assert.equal(c.puntos.get('b'), 1); assert.deepEqual(c.top()[0], { usuario: 'ana', puntos: 20 });
+  assert.equal(c.comentar('ana', 'puntos').lugar, 1); assert.equal(c.comentar('z', 'PUNTOS').puntos, 0); for (const t of ['como se juega?', 'cómo subo', 'no entiendo', 'que hay que hacer']) assert.equal(c.comentar('z', t).tipo, 'ayuda', t);
+  assert.equal(new Club(config, { muro: [{ usuario: 'x', risas: 3 }] }).muro[0].puntos, 25);
 });
