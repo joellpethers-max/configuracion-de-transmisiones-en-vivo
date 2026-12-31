@@ -80,6 +80,6 @@ let ev; const conecta = () => { ev?.close(); ev = new EventSource('/eventos'); e
 let antes = performance.now(), suave = 33, cuadrosN = 0; const PASO = 1000 / 30, vuelta = (t) => { requestAnimationFrame(vuelta); const d = t - antes; if (d < PASO - 3) return; antes = t; suave += (min(80, d) - suave) * .35; cuadrosN++; E.dibujar(suave / 1000); clips?.cuadro(); }; requestAnimationFrame(vuelta); 
 // Vigila la fluidez y la anota en registro.txt cada minuto
 let nc = 0, tc = performance.now(), lento = 0, nivel = 0, nm = 0, tm = tc; setInterval(() => {
-  const t = performance.now(), fps = (cuadrosN - nc) * 1000 / (t - tc); nc = cuadrosN; tc = t; lento = fps < 24 ? lento + 1 : 0; if (lento >= 2 && nivel < 3 && !document.hidden) { nivel++; lento = 0; E.aligerar(nivel); if (clips) clips.paso = nivel > 1 ? 45 : 38; }
+  const t = performance.now(), fps = (cuadrosN - nc) * 1000 / (t - tc); nc = cuadrosN; tc = t; lento = fps < 24 ? lento + 1 : 0; if (lento >= 2 && nivel < 3 && !document.hidden) { nivel++; lento = 0; if (clips) clips.paso = 62; E.aligerar(nivel - 1); }
   if (t - tm > 60_000) { fetch(`/fluidez?${encodeURIComponent(`${((cuadrosN - nm) * 1000 / (t - tm)).toFixed(1)} fps, ajuste ${nivel}`)}`, { method: 'POST' }).catch(() => {}); nm = cuadrosN; tm = t; }
 }, 4000); window.CLUB = { E, X, hablar, clips: () => clips, manejar };
