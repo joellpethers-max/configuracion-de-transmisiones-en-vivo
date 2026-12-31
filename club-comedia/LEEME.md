@@ -23,6 +23,9 @@ En LIVE Studio: captura de la ventana **El Tomatazo** en vertical 1080×1920 y *
 Cada pocos números hay **Termina la frase** o un **duelo**. Cada 10 números se corona a la persona más graciosa y entra en el muro de la fama.
 Los regalos son solo espectáculo (flores, confeti, fuegos): no dan ventaja ni premio.
 
+## Sonido
+Risas, abucheos y aplausos son grabaciones reales de público con licencia CC0 (`public/audio/ORIGEN.md`). Las tres músicas son propias (`public/musica.js`).
+
 ## Clips
 Se graban solos en `Vídeos\Clips El Tomatazo`: vertical, con subtítulos, voz y risas. Se guardan hasta 40 por noche (quedan los de más risas) y los 5 mejores del día se copian en `PARA PUBLICAR`. `textos para publicar.txt` trae una frase para cada uno. **Se graba todo lo que suene en el ordenador**: no pongas música ajena.
 

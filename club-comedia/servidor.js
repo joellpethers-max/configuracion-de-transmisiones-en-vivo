@@ -27,11 +27,11 @@ const guardar = async () => { if (demo) return; try { await writeFile(`${PARTIDA
 
 const JS = 'text/javascript', M = `${VECINO}node_modules/`;
 const ARCHIVOS = {
-  '/': ['public/index.html', 'text/html; charset=utf-8'], ...Object.fromEntries(['app', 'escena', 'personajes', 'aspecto', 'sonidos', 'clips', 'oido', 'mezcla'].map((n) => [`/${n}.js`, [`public/${n}.js`, JS]])),
+  '/': ['public/index.html', 'text/html; charset=utf-8'], ...Object.fromEntries(['app', 'escena', 'personajes', 'aspecto', 'sonidos', 'clips', 'oido', 'mezcla', 'musica'].map((n) => [`/${n}.js`, [`public/${n}.js`, JS]])),
   '/three/three.module.js': [M + 'three/build/three.module.js', JS], '/three/three.core.js': [M + 'three/build/three.core.js', JS],
   '/titulo.woff2': [M + '@fontsource/bungee/files/bungee-latin-400-normal.woff2', 'font/woff2'], '/texto.woff2': [M + '@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2', 'font/woff2'],
 };
-const archivo = (c) => { if (Object.hasOwn(ARCHIVOS, c)) return ARCHIVOS[c]; const x = c.match(/^\/three\/((?:geometries|utils)\/\w+\.js)$/)?.[1]; return x && [`${M}three/examples/jsm/${x}`, JS]; };
+const archivo = (c) => { if (Object.hasOwn(ARCHIVOS, c)) return ARCHIVOS[c]; const x = c.match(/^\/three\/((?:geometries|utils)\/\w+\.js)$/)?.[1]; if (x) return [`${M}three/examples/jsm/${x}`, JS]; const s = c.match(/^\/audio\/([a-z0-9-]+\.mp3)$/)?.[1]; return s && [`public/audio/${s}`, 'audio/mpeg']; };
 function abrirVentana(direccion) {
   const e = process.env, casas = [e['ProgramFiles(x86)'], e.ProgramFiles, e.LOCALAPPDATA].filter(Boolean), nav = [...casas.map((d) => `${d}\\Microsoft\\Edge\\Application\\msedge.exe`), ...casas.map((d) => `${d}\\Google\\Chrome\\Application\\chrome.exe`)].find((f) => existsSync(f));
   if (!nav) return spawn('cmd', ['/c', 'start', '', direccion]);

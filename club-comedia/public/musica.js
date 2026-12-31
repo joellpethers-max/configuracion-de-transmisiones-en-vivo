@@ -1,0 +1,27 @@
+// Tres músicas cómicas originales, escritas nota a nota aquí: no son de nadie más
+const f = (n) => 440 * 2 ** ((n - 69) / 12), AC = { C: [48, 55, [60, 64, 67]], C7: [48, 55, [60, 64, 70]], F: [41, 48, [60, 65, 69]], G7: [43, 50, [59, 65, 67]], Am: [45, 52, [60, 64, 69]], Dm: [38, 45, [62, 65, 69]], E7: [40, 47, [59, 62, 68]] };
+export const PISTAS = [
+  { nombre: 'polka', bpm: 168, son: 'clarinete', ac: 'C C G7 G7 G7 G7 C C C C7 F F C G7 C C', mel: [[76, 79, 76, 79, 81, 79, 76, 0], [72, 0, 76, 0, 79, 0, 0, 0], [77, 79, 77, 79, 81, 79, 77, 0], [74, 0, 77, 0, 79, 0, 0, 0], [71, 74, 77, 74, 79, 77, 74, 71], [74, 0, 77, 0, 83, 0, 81, 0], [79, 78, 79, 76, 0, 72, 0, 0], [72, 0, 0, 67, 72, 0, 0, 0], [76, 79, 76, 79, 81, 79, 76, 0], [72, 0, 76, 0, 82, 0, 79, 0], [81, 0, 84, 0, 81, 0, 77, 0], [80, 81, 84, 81, 77, 0, 0, 0], [79, 0, 84, 0, 79, 0, 76, 0], [78, 79, 83, 79, 77, 74, 71, 67], [72, 0, 76, 0, 72, 0, 67, 0], [72, 0, 0, 0, 60, 0, 72, 0]] },
+  { nombre: 'puntillas', bpm: 128, son: 'pellizco', ac: 'Am Am Dm Am E7 E7 Am Am Am Am Dm Am E7 E7 Am Am', mel: [0, 1].flatMap(() => [[69, 0, 72, 0, 76, 0, 75, 76], [0, 0, 72, 0, 69, 0, 0, 0], [74, 0, 77, 0, 81, 0, 80, 81], [0, 0, 76, 0, 72, 0, 0, 0], [71, 0, 74, 0, 80, 0, 79, 80], [0, 0, 77, 0, 76, 0, 74, 0], [72, 0, 71, 0, 69, 0, 68, 0], [69, 0, 0, 0, 57, 0, 69, 0]]) },
+  { nombre: 'cumbia', bpm: 104, son: 'acordeon', ac: 'Am Am E7 E7 E7 E7 Am Am Dm Dm Am Am E7 E7 Am Am', mel: [[69, 0, 72, 76, 0, 76, 74, 72], [76, 0, 0, 72, 69, 0, 0, 0], [71, 0, 74, 76, 0, 76, 74, 71], [80, 0, 76, 0, 0, 0, 0, 0], [80, 0, 80, 81, 80, 0, 76, 0], [74, 0, 76, 74, 71, 0, 0, 0], [72, 0, 71, 72, 76, 0, 72, 0], [69, 0, 0, 0, 0, 0, 0, 0], [77, 0, 77, 76, 74, 0, 77, 0], [81, 0, 77, 0, 74, 0, 0, 0], [76, 0, 76, 74, 72, 0, 76, 0], [81, 0, 76, 0, 72, 0, 0, 0], [74, 0, 74, 72, 71, 0, 74, 0], [76, 0, 80, 0, 83, 0, 80, 0], [81, 0, 76, 0, 72, 0, 71, 0], [69, 0, 69, 0, 0, 0, 0, 0]] },
+];
+// Se fabrica una vez, fuera del hilo de la imagen, y luego solo se repite
+export async function componer(p, hz = 32000) {
+  const N = 60 / p.bpm, largo = 64 * N, cola = 1, A = new OfflineAudioContext(1, Math.ceil((largo + cola) * hz), hz), s = A.createGain(); s.connect(A.destination);
+  const r = A.createBuffer(1, hz, hz); { const d = r.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const nota = (n, t, d, v, tipo, corte, seco) => { const o = A.createOscillator(), b = A.createBiquadFilter(), g = A.createGain(); o.type = tipo; o.frequency.value = f(n); b.type = 'lowpass'; b.frequency.value = corte; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); seco ? g.gain.exponentialRampToValueAtTime(.001, t + d) : (g.gain.setValueAtTime(v, t + d * .7), g.gain.linearRampToValueAtTime(0, t + d)); o.connect(b); b.connect(g); g.connect(s); o.start(t); o.stop(t + d + .02); return o; };
+  const roce = (t, d, v, hzc, q = 1) => { const o = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); o.buffer = r; b.type = 'bandpass'; b.frequency.value = hzc; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(b); b.connect(g); g.connect(s); o.start(t, Math.random() * .5, d + .02); };
+  const canta = (n, t, d) => { if (p.son === 'clarinete') { const o = nota(n, t, d * .85, .16, 'square', 1700), l = A.createOscillator(), g = A.createGain(); l.frequency.value = 5.5; g.gain.value = 5; l.connect(g); g.connect(o.frequency); l.start(t); l.stop(t + d); } else if (p.son === 'pellizco') { nota(n, t, .28, .3, 'triangle', 3200, true); nota(n + 12, t, .1, .07, 'triangle', 5000, true); roce(t, .015, .12, 2500); } else { nota(n, t, d * .92, .09, 'sawtooth', 2400); nota(n + .09, t, d * .92, .08, 'sawtooth', 2400); nota(n - 12, t, d * .92, .05, 'square', 1500); } };
+  p.ac.split(' ').forEach((c, i) => {
+    const [raiz, quinta, ch] = AC[c], t0 = i * 4 * N;
+    for (let b = 0; b < 4; b++) {
+      const t = t0 + b * N;
+      if (p.nombre === 'cumbia') { if (b !== 1) nota(b === 0 ? raiz : b === 2 ? quinta : raiz + 12, t, N * (b ? .7 : 1.4), .42, 'triangle', 700); roce(t, N * .42, .13, 5200, 1.2); roce(t + N / 2, .05, .12, 5600, 1.2); roce(t + N * .75, .05, .09, 5600, 1.2); for (const n of ch) nota(n, t + N / 2, N * .28, .05, 'sawtooth', 2000); if (b % 2) nota(91, t, .09, .06, 'square', 5000, true); }
+      else if (b % 2) { for (const n of ch) nota(n, t, N * .32, p.nombre === 'polka' ? .06 : .05, p.nombre === 'polka' ? 'square' : 'triangle', 2200, true); roce(t, .06, .16, 3200, .8); }
+      else { nota(b ? quinta : raiz, t, N * .6, .45, 'triangle', 600, p.nombre !== 'polka'); if (p.nombre === 'polka') nota(b ? quinta : raiz, t, N * .5, .12, 'sawtooth', 380); else nota(88, t + N * 1.5, .05, .1, 'sine', 4000, true); }
+    }
+    const m = p.mel[i], sw = p.nombre === 'cumbia' ? .5 : .58; m.forEach((n, k) => { if (!n) return; let d = 1; while (k + d < 8 && !m[k + d] && d < 3) d++; canta(n, t0 + ((k >> 1) + (k % 2 ? sw : 0)) * N, d * N / 2); if (p.nombre === 'puntillas' && i > 7) nota(n - 24, t0 + ((k >> 1) + (k % 2 ? sw : 0)) * N, N * .3, .12, 'sawtooth', 700); });
+  });
+  // El final se funde con el principio: la vuelta no se nota
+  const x = (await A.startRendering()).getChannelData(0), L = Math.round(largo * hz), y = new Float32Array(L); let e = 1e-9; for (let i = 0; i < L; i++) { y[i] = x[i] + (i < x.length - L ? x[L + i] : 0); e += y[i] * y[i]; } const k = .13 / Math.sqrt(e / L); for (let i = 0; i < L; i++) y[i] = Math.tanh(y[i] * k); return { y, hz };
+}
